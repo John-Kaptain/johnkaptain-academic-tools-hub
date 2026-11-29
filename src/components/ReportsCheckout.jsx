@@ -347,23 +347,37 @@ export default function ReportsCheckout({ open, presetType, openOrder, ordersFir
         const created = await reportsApi.createOrder()
         current = { orderId: created.orderId, token: created.token }
         setOrder(current)
-        const long = []
+        const long = [], noAi = []
         for (let i = 0; i < files.length; i++) {
           setBusy(`Uploading ${i + 1} of ${files.length}: ${files[i].file.name}`)
           const up = await reportsApi.upload(current.orderId, current.token, files[i].file)
           long.push(Boolean(up?.file?.longEssay))
+          noAi.push(Boolean(up?.file?.aiMayBeUnavailable))
         }
         current = { ...current, uploaded: true }
         setOrder(current)
         // JK_LONG_ESSAY_PRICE_V1: a document over the long-essay limit changes the total.
-        // Stop before any payment and show the new total; the next tap pays it.
-        if (long.some((isLong, i) => isLong && !files[i].long)) {
-          const next = files.map((f, i) => ({ ...f, long: long[i] }))
+        // JK_AI_OVER_30K_NOTICE_V1: a document over 30,000 words may get no AI report.
+        // Either way, stop before any payment and say so; the next tap pays.
+        const newLong = long.some((isLong, i) => isLong && !files[i].long)
+        const newNoAi = noAi.some((flag, i) => flag && !files[i].noAi && files[i].type !== 'SIMILARITY')
+        if (newLong || newNoAi) {
+          const next = files.map((f, i) => ({ ...f, long: long[i], noAi: noAi[i] }))
           setFiles(next)
           const newTotal = next.reduce((sum, f) => sum + (priceOf(f.type, f) || 0), 0)
+          const notices = []
+          if (newNoAi) {
+            const names = next.filter(f => f.noAi && f.type !== 'SIMILARITY').map(f => `“${f.file.name}”`).join(', ')
+            notices.push(`ℹ️ AI Writing Report may be unavailable: Turnitin AI detection may not show for essay/prose content above ` +
+              `${Number(config?.aiMaxWords || 30000).toLocaleString('en-US')} words, and ${names} is over that. ` +
+              `If AI is unavailable, only the similarity report may be provided.`)
+          }
+          if (newLong) {
+            notices.push(`Documents over ${Number(config?.longEssay?.words || 10000).toLocaleString('en-US')} words are charged the long-document price. ` +
+              `New total: Ksh. ${newTotal}.`)
+          }
           setError('')
-          setPriceNotice(`Documents over ${Number(config?.longEssay?.words || 10000).toLocaleString('en-US')} words are charged the long-document price. ` +
-            `New total: Ksh. ${newTotal}. Tap Pay again to continue.`)
+          setPriceNotice(notices.join('\n\n') + '\n\nTap Pay again to continue.')
           return
         }
       }
@@ -639,7 +653,7 @@ export default function ReportsCheckout({ open, presetType, openOrder, ordersFir
               {files.length ? (priceKnown ? `Total: Ksh. ${total}` : 'Total shown after code check') : ''}
             </div>
             {priceNotice && (
-              <p className="rounded-xl bg-amber-100 dark:bg-amber-900/40 p-3 text-sm" role="status">{priceNotice}</p>
+              <p className="rounded-xl bg-amber-100 dark:bg-amber-900/40 p-3 text-sm whitespace-pre-line" role="status">{priceNotice}</p>
             )}
             {(() => {
               const binanceOn = Boolean(config?.binance?.enabled)
