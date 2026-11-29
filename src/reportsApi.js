@@ -38,7 +38,7 @@ async function call(path, { method = 'GET', token, json, body, headers = {} } = 
     body: json ? JSON.stringify(json) : body,
   })
   const data = await res.json().catch(() => ({}))
-  if (!res.ok) throw new Error(data?.error || `Request failed (${res.status})`)
+  if (!res.ok) throw Object.assign(new Error(data?.error || `Request failed (${res.status})`), { code: data?.code || null })
   return data
 }
 
