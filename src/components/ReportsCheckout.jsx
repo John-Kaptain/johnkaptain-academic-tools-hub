@@ -332,6 +332,31 @@ export default function ReportsCheckout({ open, presetType, openOrder, ordersFir
     pollRef.current = setInterval(tick, 4000)
   }
 
+  // JK_DISCOUNT_SWITCH_V1: reload the prices; switch choices that are no longer offered
+  // (Check <-> Discount). Returns true when something changed (the customer then taps Pay again).
+  async function refreshServices(serverSaid = false) {
+    let fresh
+    try { fresh = await reportsApi.config() } catch { return false }
+    const list = [...(fresh.services || [])]
+    const d = fresh.discount
+    if (d?.enabled && d.requiresCode && !list.some(s => s.type === 'RESALE')) list.push({ type: 'RESALE', needsCode: true })
+    const offered = t => t === 'RECHECK' || list.some(s => s.type === t && !s.needsCode)
+    const swap = t => (t === 'CHECK' && offered('RESALE') ? 'RESALE' : t === 'RESALE' && offered('CHECK') ? 'CHECK' : list[0]?.type || t)
+    const changed = files.some(f => !offered(f.type))
+    if (!changed && !serverSaid) return false
+    const next = files.map(f => (offered(f.type) ? f : { ...f, type: swap(f.type) }))
+    setConfig(fresh)
+    setFiles(next)
+    const price = (t, f) => (f?.long && fresh.longEssay ? (t === 'SIMILARITY' ? fresh.longEssay.similarityPrice : fresh.longEssay.checkPrice)
+      : t === 'RECHECK' ? recheckable[f?.file?.name]?.price ?? 0 : list.find(s => s.type === t)?.price ?? 0)
+    const newTotal = next.reduce((sum, f) => sum + (price(f.type, f) || 0), 0)
+    const started = next.some((f, i) => f.type === 'RESALE' && files[i].type !== 'RESALE')
+    setError('')
+    setPriceNotice((started ? 'The discount has just started, so the price has changed.' : 'The discount has just ended, so the price has changed.') +
+      ` New total: Ksh. ${newTotal}. Tap Pay again to continue.`)
+    return true
+  }
+
   async function pay(e, method = 'mpesa') {
     e?.preventDefault?.()
     setError('')
@@ -339,6 +364,9 @@ export default function ReportsCheckout({ open, presetType, openOrder, ordersFir
     if (!files.length) return setError('Add at least one document.')
     if (method === 'mpesa' && !phone.trim()) return setError('Enter your M-Pesa number, or tap “Paying from outside Kenya”.')
     try {
+      // JK_DISCOUNT_SWITCH_V1: the timed discount may have started or ended since the prices
+      // were loaded. Check now; if a choice is no longer offered, switch it and show the new total.
+      if (await refreshServices()) return
       // Reuse an already-uploaded draft (e.g. after a mistyped code);
       // any change to the document list starts a fresh order.
       let current = order?.uploaded ? order : null
@@ -397,6 +425,8 @@ export default function ReportsCheckout({ open, presetType, openOrder, ordersFir
       rememberOrder(current.orderId, current.token)
       startPolling(current.orderId, current.token)
     } catch (err) {
+      // JK_DISCOUNT_SWITCH_V1: the server says the offered services changed: refresh and explain.
+      if (err.code === 'SERVICES_CHANGED' && (await refreshServices(true))) return
       setError(err.message)
     } finally {
       setBusy('')
