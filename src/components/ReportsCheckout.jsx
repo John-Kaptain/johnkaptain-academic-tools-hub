@@ -197,6 +197,7 @@ export default function ReportsCheckout({ open, presetType, openOrder, ordersFir
   const [recent, setRecent] = useState([])
   const [showOrdersFirst, setShowOrdersFirst] = useState(false)
   const [note, setNote] = useState('')
+  const [priceNotice, setPriceNotice] = useState('') // JK_LONG_ESSAY_PRICE_V1
   const [sms, setSms] = useState('')
   const [binanceId, setBinanceId] = useState('')
   const [binanceShot, setBinanceShot] = useState(null)
@@ -262,7 +263,11 @@ export default function ReportsCheckout({ open, presetType, openOrder, ordersFir
     return () => { live = false }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, fileNames])
-  const priceOf = (type, f) => (type === 'RECHECK' ? recheckable[f?.file?.name]?.price ?? null : services.find(s => s.type === type)?.price ?? null)
+  // JK_LONG_ESSAY_PRICE_V1: a document the server found to be over the long-essay limit
+  // (f.long) is charged the long-essay price; everything else keeps its normal price.
+  const longPrice = type => (type === 'SIMILARITY' ? config?.longEssay?.similarityPrice : config?.longEssay?.checkPrice) ?? null
+  const priceOf = (type, f) => (f?.long && config?.longEssay ? longPrice(type)
+    : type === 'RECHECK' ? recheckable[f?.file?.name]?.price ?? null : services.find(s => s.type === type)?.price ?? null)
   const total = files.reduce((sum, f) => sum + (priceOf(f.type, f) || 0), 0)
   const needsCode = files.some(f => services.find(s => s.type === f.type)?.needsCode)
   const priceKnown = files.every(f => priceOf(f.type, f) !== null)
@@ -330,6 +335,7 @@ export default function ReportsCheckout({ open, presetType, openOrder, ordersFir
   async function pay(e, method = 'mpesa') {
     e?.preventDefault?.()
     setError('')
+    setPriceNotice('')
     if (!files.length) return setError('Add at least one document.')
     if (method === 'mpesa' && !phone.trim()) return setError('Enter your M-Pesa number, or tap “Paying from outside Kenya”.')
     try {
@@ -341,12 +347,25 @@ export default function ReportsCheckout({ open, presetType, openOrder, ordersFir
         const created = await reportsApi.createOrder()
         current = { orderId: created.orderId, token: created.token }
         setOrder(current)
+        const long = []
         for (let i = 0; i < files.length; i++) {
           setBusy(`Uploading ${i + 1} of ${files.length}: ${files[i].file.name}`)
-          await reportsApi.upload(current.orderId, current.token, files[i].file)
+          const up = await reportsApi.upload(current.orderId, current.token, files[i].file)
+          long.push(Boolean(up?.file?.longEssay))
         }
         current = { ...current, uploaded: true }
         setOrder(current)
+        // JK_LONG_ESSAY_PRICE_V1: a document over the long-essay limit changes the total.
+        // Stop before any payment and show the new total; the next tap pays it.
+        if (long.some((isLong, i) => isLong && !files[i].long)) {
+          const next = files.map((f, i) => ({ ...f, long: long[i] }))
+          setFiles(next)
+          const newTotal = next.reduce((sum, f) => sum + (priceOf(f.type, f) || 0), 0)
+          setError('')
+          setPriceNotice(`Documents over ${Number(config?.longEssay?.words || 10000).toLocaleString('en-US')} words are charged the long-document price. ` +
+            `New total: Ksh. ${newTotal}. Tap Pay again to continue.`)
+          return
+        }
       }
       const choices = files.map(f => ({ type: f.type, filter: config.similarityFilterChoice ? f.filter : undefined }))
       let res
@@ -579,7 +598,7 @@ export default function ReportsCheckout({ open, presetType, openOrder, ordersFir
                     {services.map(s => (
                       <option key={s.type} value={s.type}>
                         {s.label}
-                        {s.price !== null && s.price !== undefined ? ` — Ksh. ${s.price}` : ''}
+                        {(f.long && config?.longEssay ? longPrice(s.type) : s.price) != null ? ` — Ksh. ${f.long && config?.longEssay ? longPrice(s.type) : s.price}` : ''}
                       </option>
                     ))}
                   </select>
@@ -619,6 +638,9 @@ export default function ReportsCheckout({ open, presetType, openOrder, ordersFir
             <div className="font-semibold">
               {files.length ? (priceKnown ? `Total: Ksh. ${total}` : 'Total shown after code check') : ''}
             </div>
+            {priceNotice && (
+              <p className="rounded-xl bg-amber-100 dark:bg-amber-900/40 p-3 text-sm" role="status">{priceNotice}</p>
+            )}
             {(() => {
               const binanceOn = Boolean(config?.binance?.enabled)
               const intlOn = Boolean(config?.intlMpesa?.enabled)
