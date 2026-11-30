@@ -1,0 +1,289 @@
+// JK_RESELLERS_V1: the reseller page (jkacademictoolshub.com/reseller). Not linked from the
+// site. A reseller signs in with the email JK added for them (6-digit email code), sees their
+// prepaid balance, tops it up by M-Pesa, and submits up to 10 documents per order for full
+// Turnitin reports (AI + Similarity), paid from the balance. Prices and balances are only
+// fetched after a registered reseller has signed in.
+import React, { useEffect, useRef, useState } from 'react'
+import { createRoot } from 'react-dom/client'
+import './index.css'
+import { account, currentAccount } from './account.js'
+import { reportsApi, REPORTS_API, identityHeaders } from './reportsApi.js'
+
+const STAGE = {
+  PAID: 'Paid — starting',
+  PROCESSING: 'Processing',
+  PARTLY_DELIVERED: 'Reports arriving',
+  DELIVERED: 'Reports ready',
+  CANCELLED: 'Cancelled',
+}
+const when = ms => (ms ? new Date(ms).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : '')
+const KIND = { topup: '💳 Top-up', charge: '📄 Reports', refund: '↩ Refund', adjust: '✍ Adjustment' }
+const input = 'w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-slate-900 px-3 py-2'
+
+function SignIn({ onSignedIn }) {
+  const [email, setEmail] = useState('')
+  const [code, setCode] = useState('')
+  const [sent, setSent] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  async function send(e) {
+    e.preventDefault(); setError(''); setBusy(true)
+    try { await account.sendCode(email.trim()); setSent(true) } catch (err) { setError(err.message) } finally { setBusy(false) }
+  }
+  async function verify(e) {
+    e.preventDefault(); setError(''); setBusy(true)
+    try { await account.verify(email.trim(), code.trim()); onSignedIn() } catch (err) { setError(err.message) } finally { setBusy(false) }
+  }
+  return (
+    <div className="card p-5 rounded-2xl bg-white dark:bg-slate-900 shadow max-w-md mx-auto">
+      <h2 className="text-xl font-bold">Reseller sign-in</h2>
+      <p className="mt-1 text-sm text-gray-600 dark:text-gray-300">Sign in with the email registered with JK Academic Tools Hub. We send you a 6-digit code.</p>
+      {!sent ? (
+        <form onSubmit={send} className="mt-4 space-y-3">
+          <input className={input} type="email" required placeholder="you@example.com" value={email} onChange={e => setEmail(e.target.value)} />
+          <button className="btn btn-primary w-full" disabled={busy}>{busy ? 'Sending…' : 'Send code'}</button>
+        </form>
+      ) : (
+        <form onSubmit={verify} className="mt-4 space-y-3">
+          <p className="text-sm">Enter the code sent to <strong>{email}</strong> (check spam too).</p>
+          <input className={input} inputMode="numeric" maxLength={6} placeholder="123456" value={code} onChange={e => setCode(e.target.value.replace(/\D/g, ''))} />
+          <button className="btn btn-primary w-full" disabled={busy || code.length !== 6}>{busy ? 'Checking…' : 'Sign in'}</button>
+          <button type="button" className="text-sm underline" onClick={() => { setSent(false); setCode('') }}>Use another email</button>
+        </form>
+      )}
+      {error && <p className="mt-3 text-sm text-red-600 dark:text-red-400">{error}</p>}
+    </div>
+  )
+}
+
+function Portal() {
+  const [me, setMe] = useState(null)
+  const [denied, setDenied] = useState('')
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  const [files, setFiles] = useState([])
+  const [busy, setBusy] = useState('')
+  const [amount, setAmount] = useState('')
+  const [phone, setPhone] = useState('')
+  const [waitingTopup, setWaitingTopup] = useState(false)
+  const inputRef = useRef(null)
+
+  async function load() {
+    try {
+      const r = await reportsApi.reseller()
+      setMe(r); setDenied('')
+      setAmount(a => a || String(r.price))
+      setPhone(p => p || (r.phone ? '0' + String(r.phone).slice(3) : ''))
+      return r
+    } catch (err) {
+      if (/registered resellers|paused|not available/i.test(err.message)) setDenied(err.message)
+      else setError(err.message)
+      return null
+    }
+  }
+  useEffect(() => { load() }, [])
+  // While a top-up is waiting, check every 5 s for up to 2 minutes.
+  useEffect(() => {
+    if (!waitingTopup) return
+    let n = 0
+    const start = me?.balance ?? 0
+    const t = setInterval(async () => {
+      n++
+      const r = await load()
+      if ((r && r.balance > start) || n >= 24) {
+        clearInterval(t); setWaitingTopup(false)
+        if (r && r.balance > start) setNotice(`Top-up received. Balance: Ksh ${r.balance}.`)
+      }
+    }, 5000)
+    return () => clearInterval(t)
+  }, [waitingTopup])
+
+  if (denied) {
+    return (
+      <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 shadow max-w-md mx-auto">
+        <p className="font-semibold">{denied}</p>
+        <button className="btn btn-outline mt-4" onClick={async () => { await account.signOut(); location.reload() }}>Sign out</button>
+      </div>
+    )
+  }
+  if (!me) return <p className="text-center text-gray-500">{error || 'Loading…'}</p>
+
+  const max = me.maxFiles || 10
+  const total = files.length * me.price
+  const short = total > me.balance
+
+  function addFiles(list) {
+    setError(''); setNotice('')
+    const next = [...files]
+    for (const f of list) {
+      const ext = f.name.slice(f.name.lastIndexOf('.')).toLowerCase()
+      if (!['.pdf', '.docx', '.doc'].includes(ext)) { setError(`${f.name}: only PDF, DOC and DOCX files.`); continue }
+      if (f.size > 20 * 1024 * 1024) { setError(`${f.name}: larger than 20 MB.`); continue }
+      if (next.length >= max) { setError(`Up to ${max} documents per order.`); break }
+      if (!next.some(x => x.name === f.name && x.size === f.size)) next.push(f)
+    }
+    setFiles(next)
+  }
+  async function submit() {
+    setError(''); setNotice('')
+    try {
+      setBusy('Creating order…')
+      const created = await reportsApi.createOrder()
+      for (let i = 0; i < files.length; i++) {
+        setBusy(`Uploading ${i + 1} of ${files.length}: ${files[i].name}`)
+        await reportsApi.upload(created.orderId, created.token, files[i])
+      }
+      setBusy('Submitting…')
+      await reportsApi.resellerCheckout(created.orderId, created.token)
+      setFiles([])
+      setNotice(`Order submitted: ${files.length} report${files.length > 1 ? 's' : ''}, Ksh ${total} taken from your balance. Reports appear below when ready.`)
+      await load()
+    } catch (err) { setError(err.message) } finally { setBusy('') }
+  }
+  async function topup(e) {
+    e.preventDefault(); setError(''); setNotice('')
+    try {
+      setBusy('Sending M-Pesa request…')
+      await reportsApi.resellerTopup(Number(amount), phone)
+      setNotice('Check your phone and enter your M-Pesa PIN. Your balance updates here when the payment is confirmed.')
+      setWaitingTopup(true)
+    } catch (err) { setError(err.message) } finally { setBusy('') }
+  }
+  async function download(orderId, report) {
+    try {
+      const res = await fetch(`${REPORTS_API}/api/web/reseller/orders/${encodeURIComponent(orderId)}/reports/${report.id}`, { headers: identityHeaders() })
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Download failed')
+      const url = URL.createObjectURL(await res.blob())
+      const a = document.createElement('a'); a.href = url; a.download = report.name
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 10000)
+    } catch (err) { setError(err.message) }
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 shadow">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex-1">
+            <div className="text-sm text-gray-500">Reseller · {me.name}</div>
+            <div className="text-3xl font-extrabold">Ksh {me.balance}</div>
+            <div className="text-sm text-gray-600 dark:text-gray-300">≈ {me.reportsAffordable} report{me.reportsAffordable === 1 ? '' : 's'} · Ksh {me.price} per report (AI + Similarity)</div>
+          </div>
+          <button className="btn btn-outline" onClick={async () => { await account.signOut(); location.reload() }}>Sign out</button>
+        </div>
+        <div className="mt-4 text-sm font-semibold">Top up by M-Pesa (amount in Ksh, then your M-Pesa number)</div>
+        <form onSubmit={topup} className="mt-2 grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
+          <input className={input} type="number" min={me.minTopup} step="1" placeholder={`Amount (min Ksh ${me.minTopup})`} value={amount} onChange={e => setAmount(e.target.value)} />
+          <input className={input} inputMode="tel" placeholder="M-Pesa number 07XXXXXXXX" value={phone} onChange={e => setPhone(e.target.value)} />
+          <button className="btn btn-primary" disabled={Boolean(busy) || waitingTopup}>{waitingTopup ? 'Waiting for payment…' : '💳 Top up'}</button>
+        </form>
+      </div>
+
+      <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 shadow">
+        <h2 className="text-lg font-bold">New order</h2>
+        <div
+          role="button" tabIndex={0}
+          onClick={() => inputRef.current?.click()}
+          onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); inputRef.current?.click() } }}
+          onDragOver={e => e.preventDefault()}
+          onDrop={e => { e.preventDefault(); addFiles(e.dataTransfer.files) }}
+          className="mt-3 cursor-pointer rounded-2xl border-[2.5px] border-dashed border-indigo-500 p-5 text-center"
+        >
+          <p className="font-bold">📄 Drop documents here, or tap to choose</p>
+          <p className="text-xs text-gray-500 mt-1">PDF, DOC or DOCX · up to {max} per order · full report (AI + Similarity)</p>
+          <input ref={inputRef} type="file" multiple accept=".pdf,.doc,.docx" className="hidden" onChange={e => { addFiles(e.target.files); e.target.value = '' }} />
+        </div>
+        {files.length > 0 && (
+          <ul className="mt-3 space-y-1 text-sm">
+            {files.map((f, i) => (
+              <li key={f.name + i} className="flex items-center gap-2">
+                <span className="flex-1 truncate">{i + 1}. {f.name}</span>
+                <button className="text-red-600 underline" onClick={() => setFiles(files.filter((_, k) => k !== i))}>Remove</button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {files.length > 0 && (
+          <div className="mt-3">
+            <div className="font-semibold">Total: Ksh {total} (from your balance)</div>
+            {short && <p className="text-sm text-amber-700 dark:text-amber-400">Your balance is Ksh {me.balance}. Top up at least Ksh {Math.max(me.minTopup, total - me.balance)} more.</p>}
+            <button className="btn btn-primary mt-2 w-full" disabled={Boolean(busy) || short} onClick={submit}>Submit {files.length} document{files.length > 1 ? 's' : ''}</button>
+          </div>
+        )}
+      </div>
+
+      {(busy || error || notice) && (
+        <p className={`rounded-xl p-3 text-sm ${error ? 'bg-red-50 text-red-700 dark:bg-red-950/40 dark:text-red-300' : 'bg-amber-50 dark:bg-amber-900/30'}`} role="status">{busy || error || notice}</p>
+      )}
+
+      <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 shadow">
+        <div className="flex items-center gap-2"><h2 className="text-lg font-bold flex-1">My reports</h2>
+          <button className="btn btn-outline text-sm" onClick={load}>🔄 Refresh</button></div>
+        {me.orders.length === 0 ? <p className="mt-2 text-sm text-gray-500">No orders yet.</p> : (
+          <div className="mt-3 space-y-3">
+            {me.orders.map(o => (
+              <div key={o.orderId} className="rounded-xl border border-gray-200 dark:border-gray-700 p-3">
+                <div className="flex flex-wrap gap-2 text-sm">
+                  <strong>Order {o.orderId}</strong>
+                  <span className="text-gray-500">{when(o.createdAt)}</span>
+                  <span className="rounded-full bg-gray-100 dark:bg-slate-800 px-2">{STAGE[o.stage] || o.stage}</span>
+                  {o.amount ? <span className="text-gray-500">Ksh {o.amount}</span> : null}
+                </div>
+                {(o.files || []).length > 0 && <div className="mt-1 text-xs text-gray-500">{o.files.map(f => f.name).join(' · ')}</div>}
+                {(o.reports || []).length > 0 && (
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {o.reports.map(r => <button key={r.id} className="btn btn-outline text-sm" onClick={() => download(o.orderId, r)}>⬇ {r.name}</button>)}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <details className="p-5 rounded-2xl bg-white dark:bg-slate-900 shadow">
+        <summary className="font-bold cursor-pointer">Statement</summary>
+        {me.statement.length === 0 ? <p className="mt-2 text-sm text-gray-500">No activity yet.</p> : (
+          <table className="mt-3 w-full text-sm">
+            <tbody>
+              {me.statement.map((l, i) => (
+                <tr key={i} className="border-t border-gray-100 dark:border-gray-800">
+                  <td className="py-1 text-gray-500">{when(l.at)}</td>
+                  <td>{KIND[l.type] || l.type}</td>
+                  <td className={l.amount > 0 ? 'text-emerald-700 dark:text-emerald-400' : ''}>{l.amount > 0 ? '+' : ''}{l.amount}</td>
+                  <td className="text-gray-500">Ksh {l.balance}</td>
+                  <td className="text-gray-500">{l.note}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </details>
+    </div>
+  )
+}
+
+function ResellerApp() {
+  const [signedIn, setSignedIn] = useState(() => Boolean(currentAccount()))
+  useEffect(() => {
+    if (window.matchMedia?.('(prefers-color-scheme: dark)').matches) document.documentElement.classList.add('dark')
+    const sync = () => setSignedIn(Boolean(currentAccount()))
+    window.addEventListener('jk-account-changed', sync)
+    return () => window.removeEventListener('jk-account-changed', sync)
+  }, [])
+  return (
+    <div className="min-h-screen text-gray-900 dark:text-gray-100">
+      <header className="site-header text-white shadow-lg">
+        <div className="mx-auto max-w-3xl px-4 py-4 flex items-center gap-3">
+          <a href="/" className="text-xl font-extrabold">JK Academic Tools Hub</a>
+          <span className="ml-auto rounded-full bg-white/20 px-3 py-1 text-sm font-semibold">🤝 Reseller</span>
+        </div>
+      </header>
+      <main className="mx-auto max-w-3xl p-4">
+        {signedIn ? <Portal /> : <SignIn onSignedIn={() => setSignedIn(true)} />}
+        <p className="mt-6 text-center text-xs text-gray-500">Need help? WhatsApp <a className="underline" href="https://wa.me/254701730921">0701730921</a></p>
+      </main>
+    </div>
+  )
+}
+
+createRoot(document.getElementById('root')).render(<ResellerApp />)

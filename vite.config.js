@@ -19,6 +19,12 @@ function shopProducts() {
 
 export default defineConfig({
   plugins: [react(), shopProducts()],
+  // JK_RESELLERS_V1: /reseller is its own page (reseller.html), not linked from the site.
+  build: {
+    rollupOptions: {
+      input: { main: 'index.html', reseller: 'reseller.html' },
+    },
+  },
   // Served at the root of the custom domain (public/CNAME).
   base: '/',
   server: {
