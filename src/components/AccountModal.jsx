@@ -13,6 +13,8 @@ const when = at => (at ? new Date(at).toLocaleString([], { month: 'short', day: 
 export default function AccountModal({ open, onClose, onOpenReport, onOpenShop }) {
   const [me, setMe] = useState(currentAccount())
   const [email, setEmail] = useState('')
+  const [name, setName] = useState('')
+  const [editingName, setEditingName] = useState(false)
   const [code, setCode] = useState('')
   const [sent, setSent] = useState(false)
   const [orders, setOrders] = useState(null)
@@ -45,7 +47,11 @@ export default function AccountModal({ open, onClose, onOpenReport, onOpenShop }
   }
   const verify = e => {
     e.preventDefault()
-    run('Signing in…', async () => { await account.verify(email.trim(), code.trim()); setSent(false) })
+    run('Signing in…', async () => { await account.verify(email.trim(), code.trim(), name.trim()); setSent(false) })
+  }
+  const saveName = e => {
+    e.preventDefault()
+    run('Saving…', async () => { await account.setName(name.trim()); setEditingName(false) })
   }
   const openOrder = o => run('Opening…', async () => {
     const saved = await account.open(o.kind, o.id)
@@ -74,6 +80,9 @@ export default function AccountModal({ open, onClose, onOpenReport, onOpenShop }
             <p className="text-xs text-gray-500">Signing in is optional — you can order without it.</p>
             <label className="block text-sm font-medium">Email address</label>
             <input className={inputClass} type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" autoComplete="email" required />
+            <label className="block text-sm font-medium">Your name <span className="font-normal text-gray-500">(optional)</span></label>
+            <input className={inputClass} value={name} onChange={e => setName(e.target.value)} placeholder="e.g. Jane Wanjiku" autoComplete="name" maxLength={40} />
+            <p className="text-xs text-gray-500">Helps us recognise your orders when you contact support.</p>
             <button className="btn btn-primary w-full" disabled={Boolean(busy) || !email.trim()}>Email me a code</button>
           </form>
         )}
@@ -101,9 +110,19 @@ export default function AccountModal({ open, onClose, onOpenReport, onOpenShop }
         {me && (
           <div className="mt-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-              <span>Signed in as <strong>{me.email}</strong></span>
+              <span>Signed in as <strong>{me.name ? `${me.name} · ` : ''}{me.email}</strong></span>
               <button type="button" className="underline" onClick={() => run('Signing out…', () => account.signOut())}>Sign out</button>
             </div>
+            {editingName ? (
+              <form onSubmit={saveName} className="flex gap-2">
+                <input className={inputClass} value={name} onChange={e => setName(e.target.value)} placeholder="Your name" autoComplete="name" maxLength={40} autoFocus />
+                <button className="btn btn-primary" disabled={Boolean(busy)}>Save</button>
+              </form>
+            ) : (
+              <button type="button" className="text-sm underline" onClick={() => { setName(me.name || ''); setEditingName(true) }}>
+                {me.name ? 'Change your name' : 'Add your name (helps us recognise your orders)'}
+              </button>
+            )}
             <p className="text-xs text-gray-500">
               You stay signed in on this device. Orders you place while signed in are saved here automatically, and re-checking the same
               file within 24 hours gets the 🔁 Recheck price.

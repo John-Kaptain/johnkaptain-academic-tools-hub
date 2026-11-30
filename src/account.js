@@ -44,14 +44,26 @@ const localOrders = () => [
 
 export const account = {
   sendCode: email => call('/code', { method: 'POST', json: { email } }),
-  async verify(email, code) {
-    const r = await call('/verify', { method: 'POST', json: { email, code } })
-    setAccount({ session: r.session, email: r.email })
+  async verify(email, code, name = '') {
+    const r = await call('/verify', { method: 'POST', json: { email, code, name } })
+    setAccount({ session: r.session, email: r.email, name: r.name || null })
     // Orders already on this device join the account.
     await call('/claim', { method: 'POST', json: { orders: localOrders() } }).catch(() => {})
     return r
   },
-  list: () => call(''),
+  async list() {
+    const r = await call('')
+    const a = currentAccount()
+    if (a && (a.name || null) !== (r.name || null)) setAccount({ ...a, name: r.name || null })
+    return r
+  },
+  // JK_CUSTOMER_NAMES_V1: optional name so JK can recognise the customer's orders.
+  async setName(name) {
+    const r = await call('/name', { method: 'POST', json: { name } })
+    const a = currentAccount()
+    if (a) setAccount({ ...a, name: r.name })
+    return r
+  },
   // Which of these file names can be RECHECKed (same file, first check paid in the last 24 h).
   recheck: names => call('/recheck', { method: 'POST', json: { names } }),
   // Opening an order from the account on this device: save a key for it here.
