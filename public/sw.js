@@ -2,7 +2,7 @@
 // connection drops. Only this site's own pages and files are cached; payments,
 // orders, reports and chats always go to the servers live (other addresses,
 // never touched here).
-const CACHE = 'jk-site-v2'
+const CACHE = 'jk-site-v3'
 const SHELL = ['/', '/manifest.webmanifest', '/icon-192.png', '/favicon.svg']
 
 self.addEventListener('install', event => {
@@ -23,10 +23,12 @@ self.addEventListener('fetch', event => {
 
   // Pages: always the latest from the network; the saved copy only when offline.
   if (req.mode === 'navigate') {
+    // Each app keeps its own offline page: /reseller (JK Reseller app) or / (the main app).
+    const page = /^\/reseller(\.html)?\/?$/.test(url.pathname) ? '/reseller' : '/'
     event.respondWith(fetch(req).then(res => {
-      if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put('/', copy)) }
+      if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(page, copy)) }
       return res
-    }).catch(() => caches.match('/').then(r => r || Response.error())))
+    }).catch(() => caches.match(page).then(r => r || caches.match('/')).then(r => r || Response.error())))
     return
   }
 
