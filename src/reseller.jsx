@@ -302,7 +302,21 @@ function ResellerApp() {
       </header>
       <main className="mx-auto max-w-3xl p-4">
         {signedIn ? <Portal /> : <SignIn onSignedIn={() => setSignedIn(true)} />}
-        <p className="mt-6 text-center text-xs text-gray-500">Need help? WhatsApp <a className="underline" href="https://wa.me/254701730921">0701730921</a></p>
+        <div className="mt-8 text-center">
+          <p className="text-base font-semibold text-gray-700 dark:text-gray-200">Need help?</p>
+          <a
+            href="https://wa.me/254701730921?text=Hello%20JK%2C%20I%20am%20a%20reseller%20and%20need%20help."
+            target="_blank"
+            rel="noreferrer"
+            className="mt-2 inline-flex items-center gap-3 rounded-2xl bg-[#25D366] px-6 py-3 text-lg font-bold text-white shadow-lg hover:bg-[#1ebe5b] transition"
+          >
+            <svg viewBox="0 0 32 32" width="28" height="28" fill="currentColor" aria-hidden="true">
+              <path d="M16.04 3C8.85 3 3 8.83 3 16.01c0 2.3.6 4.54 1.75 6.52L3 29l6.65-1.74a13 13 0 0 0 6.39 1.63h.01C23.23 28.89 29 23.06 29 15.88 29 8.83 23.22 3 16.04 3Zm0 23.7h-.01a10.8 10.8 0 0 1-5.5-1.5l-.4-.24-3.95 1.03 1.05-3.85-.26-.4a10.7 10.7 0 0 1-1.65-5.73c0-5.96 4.86-10.8 10.83-10.8 5.96 0 10.72 4.84 10.72 10.67 0 5.97-4.86 10.82-10.83 10.82Zm5.94-8.1c-.33-.16-1.93-.95-2.23-1.06-.3-.11-.52-.16-.73.16-.22.33-.84 1.06-1.03 1.28-.19.22-.38.24-.7.08-.33-.16-1.38-.51-2.62-1.62-.97-.86-1.62-1.93-1.81-2.25-.19-.33-.02-.5.14-.66.15-.15.33-.38.49-.57.16-.19.22-.33.33-.54.11-.22.05-.41-.03-.57-.08-.16-.73-1.76-1-2.4-.26-.63-.53-.55-.73-.56h-.62c-.22 0-.57.08-.87.41-.3.33-1.14 1.11-1.14 2.71 0 1.6 1.17 3.15 1.33 3.36.16.22 2.3 3.5 5.56 4.91.78.34 1.39.54 1.86.69.78.25 1.49.21 2.05.13.63-.09 1.93-.79 2.2-1.55.27-.76.27-1.41.19-1.55-.08-.14-.3-.22-.62-.38Z"/>
+            </svg>
+            Chat with us on WhatsApp
+          </a>
+          <p className="mt-2 text-sm text-gray-500">0701 730 921</p>
+        </div>
       </main>
     </div>
   )
