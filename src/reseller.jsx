@@ -63,7 +63,7 @@ function Portal() {
   const [notice, setNotice] = useState('')
   const [files, setFiles] = useState([])
   const [busy, setBusy] = useState('')
-  const [amount, setAmount] = useState('')
+  const [count, setCount] = useState(1) // reports to top up for
   const [phone, setPhone] = useState('')
   const [waitingTopup, setWaitingTopup] = useState(false)
   const inputRef = useRef(null)
@@ -72,7 +72,6 @@ function Portal() {
     try {
       const r = await reportsApi.reseller()
       setMe(r); setDenied('')
-      setAmount(a => a || String(r.price))
       setPhone(p => p || (r.phone ? '0' + String(r.phone).slice(3) : ''))
       return r
     } catch (err) {
@@ -119,6 +118,9 @@ function Portal() {
   const max = me.maxFiles || 10
   const total = files.length * me.price
   const short = total > me.balance
+  // Top-ups are chosen in reports: amount = reports × price (M-Pesa limit Ksh 150,000).
+  const maxCount = Math.max(1, Math.floor(150000 / me.price))
+  const pick = n => setCount(Math.min(maxCount, Math.max(1, Math.floor(Number(n) || 1))))
 
   function addFiles(list) {
     setError(''); setNotice('')
@@ -152,7 +154,7 @@ function Portal() {
     e.preventDefault(); setError(''); setNotice('')
     try {
       setBusy('Sending M-Pesa request…')
-      await reportsApi.resellerTopup(Number(amount), phone)
+      await reportsApi.resellerTopup(count * me.price, phone)
       setNotice('Check your phone and enter your M-Pesa PIN. Your balance updates here when the payment is confirmed.')
       setWaitingTopup(true)
     } catch (err) { setError(err.message) } finally { setBusy('') }
@@ -178,11 +180,16 @@ function Portal() {
           </div>
           <button className="btn btn-outline" onClick={async () => { await account.signOut(); location.reload() }}>Sign out</button>
         </div>
-        <div className="mt-4 text-sm font-semibold">Top up by M-Pesa (amount in Ksh, then your M-Pesa number)</div>
+        <div className="mt-4 text-sm font-semibold">Top up by M-Pesa: how many reports?</div>
         <form onSubmit={topup} className="mt-2 grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
-          <input className={input} type="number" min={me.minTopup} step="1" placeholder={`Amount (min Ksh ${me.minTopup})`} value={amount} onChange={e => setAmount(e.target.value)} />
+          <div className="flex items-center gap-2">
+            <button type="button" className="btn btn-outline !px-4" aria-label="Fewer reports" onClick={() => pick(count - 1)} disabled={count <= 1}>−</button>
+            <input className={`${input} text-center font-bold`} type="number" min="1" max={maxCount} step="1" aria-label="Number of reports"
+              value={count} onChange={e => setCount(e.target.value === '' ? '' : Math.min(maxCount, Math.max(0, Math.floor(Number(e.target.value)))))} onBlur={() => pick(count)} />
+            <button type="button" className="btn btn-outline !px-4" aria-label="More reports" onClick={() => pick(count + 1)}>+</button>
+          </div>
           <input className={input} inputMode="tel" placeholder="M-Pesa number 07XXXXXXXX" value={phone} onChange={e => setPhone(e.target.value)} />
-          <button className="btn btn-primary" disabled={Boolean(busy) || waitingTopup}>{waitingTopup ? 'Waiting for payment…' : '💳 Top up'}</button>
+          <button className="btn btn-primary" disabled={Boolean(busy) || waitingTopup || !(count >= 1)}>{waitingTopup ? 'Waiting for payment…' : `💳 Pay Ksh ${(Number(count) || 0) * me.price}`}</button>
         </form>
       </div>
 
@@ -213,7 +220,14 @@ function Portal() {
         {files.length > 0 && (
           <div className="mt-3">
             <div className="font-semibold">Total: Ksh {total} (from your balance)</div>
-            {short && <p className="text-sm text-amber-700 dark:text-amber-400">Your balance is Ksh {me.balance}. Top up at least Ksh {Math.max(me.minTopup, total - me.balance)} more.</p>}
+            {short && (
+              <p className="text-sm text-amber-700 dark:text-amber-400">
+                Your balance covers {me.reportsAffordable} report{me.reportsAffordable === 1 ? '' : 's'}.{' '}
+                <button type="button" className="underline font-semibold" onClick={() => { pick(Math.ceil((total - me.balance) / me.price)); window.scrollTo({ top: 0, behavior: 'smooth' }) }}>
+                  Top up {Math.ceil((total - me.balance) / me.price)} more report{Math.ceil((total - me.balance) / me.price) === 1 ? '' : 's'}
+                </button>
+              </p>
+            )}
             <button className="btn btn-primary mt-2 w-full" disabled={Boolean(busy) || short} onClick={submit}>Submit {files.length} document{files.length > 1 ? 's' : ''}</button>
           </div>
         )}
