@@ -37,7 +37,8 @@ function SignIn({ onSignedIn }) {
   return (
     <div className="card p-5 rounded-2xl bg-white dark:bg-slate-900 shadow max-w-md mx-auto">
       <h2 className="text-xl font-bold">Reseller sign-in</h2>
-      <p className="mt-1 text-sm text-gray-600 dark:text-gray-300">Sign in with the email registered with JK Academic Tools Hub. We send you a 6-digit code.</p>
+      <p className="mt-1 text-sm text-gray-600 dark:text-gray-300">Sign in with your reseller email. We send you a 6-digit code.</p>
+      <p className="mt-1 text-sm text-gray-600 dark:text-gray-300">New here? Sign in with your email to request reseller access.</p>
       {!sent ? (
         <form onSubmit={send} className="mt-4 space-y-3">
           <input className={input} type="email" required placeholder="you@example.com" value={email} onChange={e => setEmail(e.target.value)} />
@@ -56,9 +57,57 @@ function SignIn({ onSignedIn }) {
   )
 }
 
+// JK_RESELLER_REQUESTS_V1: signed in, but not a reseller yet: ask JK for access.
+function JoinRequest({ onSignOut }) {
+  const [state, setState] = useState(null)
+  const [name, setName] = useState('')
+  const [phone, setPhone] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  useEffect(() => {
+    reportsApi.resellerRequest()
+      .then(r => { setState(r); setName(n => n || r.name || '') })
+      .catch(err => setError(err.message))
+  }, [])
+  async function send(e) {
+    e.preventDefault(); setError(''); setBusy(true)
+    try { await reportsApi.sendResellerRequest(name.trim(), phone.trim()); setState(s => ({ ...s, pending: true })) }
+    catch (err) { setError(err.message) } finally { setBusy(false) }
+  }
+  return (
+    <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 shadow max-w-md mx-auto">
+      {!state && !error && <p className="text-gray-500">Loading…</p>}
+      {state?.pending && (
+        <>
+          <h2 className="text-xl font-bold">✅ Request sent</h2>
+          <p className="mt-2 text-sm text-gray-600 dark:text-gray-300">
+            JK will review your request for <strong>{state.email}</strong>. Once approved, this page opens on its own (keep it open, or come back later and sign in with the same email).
+          </p>
+        </>
+      )}
+      {state && !state.pending && (
+        <form onSubmit={send} className="space-y-3">
+          <h2 className="text-xl font-bold">Become a reseller</h2>
+          <p className="text-sm text-gray-600 dark:text-gray-300">
+            <strong>{state.email}</strong> is not a reseller account yet. Send a request and JK will add you — no need to send your email separately.
+          </p>
+          <label className="block text-sm font-medium">Your name or business name</label>
+          <input className={input} required maxLength={80} value={name} onChange={e => setName(e.target.value)} placeholder="e.g. Jane Wanjiku / Alpha Writers" autoComplete="name" />
+          <label className="block text-sm font-medium">M-Pesa number <span className="font-normal text-gray-500">(optional)</span></label>
+          <input className={input} inputMode="tel" value={phone} onChange={e => setPhone(e.target.value)} placeholder="07XXXXXXXX" autoComplete="tel" />
+          <button className="btn btn-primary w-full" disabled={busy || !name.trim()}>{busy ? 'Sending…' : 'Request reseller access'}</button>
+        </form>
+      )}
+      {error && <p className="mt-3 text-sm text-red-600 dark:text-red-400">{error}</p>}
+      <button className="btn btn-outline mt-4" onClick={onSignOut}>Sign out</button>
+    </div>
+  )
+}
+
 function Portal() {
   const [me, setMe] = useState(null)
   const [denied, setDenied] = useState('')
+  const [notReseller, setNotReseller] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [files, setFiles] = useState([])
@@ -71,11 +120,12 @@ function Portal() {
   async function load() {
     try {
       const r = await reportsApi.reseller()
-      setMe(r); setDenied('')
+      setMe(r); setDenied(''); setNotReseller(false)
       setPhone(p => p || (r.phone ? '0' + String(r.phone).slice(3) : ''))
       return r
     } catch (err) {
-      if (/registered resellers|paused|not available/i.test(err.message)) setDenied(err.message)
+      if (/registered resellers/i.test(err.message)) { setNotReseller(true); setDenied(err.message) }
+      else if (/paused|not available/i.test(err.message)) setDenied(err.message)
       else setError(err.message)
       return null
     }
@@ -105,6 +155,8 @@ function Portal() {
     return () => clearInterval(t)
   }, [waitingTopup])
 
+  const signOut = async () => { await account.signOut(); location.reload() }
+  if (notReseller) return <JoinRequest onSignOut={signOut} />
   if (denied) {
     return (
       <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 shadow max-w-md mx-auto">

@@ -46,6 +46,9 @@ export const reportsApi = {
   // JK_RESELLERS_V1: the /reseller page (signed-in reseller only).
   reseller: () => call('/api/web/reseller'),
   resellerTopup: (amount, phone) => call('/api/web/reseller/topup', { method: 'POST', json: { amount, phone } }),
+  // JK_RESELLER_REQUESTS_V1: a signed-in visitor asks to become a reseller.
+  resellerRequest: () => call('/api/web/reseller/request'),
+  sendResellerRequest: (name, phone) => call('/api/web/reseller/request', { method: 'POST', json: { name, phone } }),
   resellerCheckout: (orderId, token) => call(`/api/web/orders/${orderId}/reseller-checkout`, { method: 'POST', token, json: {} }),
   config: () => call('/api/web/config'),
   createOrder: () => call('/api/web/orders', { method: 'POST' }),
