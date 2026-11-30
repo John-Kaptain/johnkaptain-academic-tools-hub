@@ -33,6 +33,22 @@ export const CATEGORIES = [
         description:
           'Transforms AI-generated content for human-like readability, up to 1,500 words per request. Includes unlimited paraphrasing tokens and advanced sentence-level rephrasing, delivering superior grammar, clarity, and style refinement. Monthly subscription.',
       },
+      {
+        id: 'writehuman',
+        name: 'WriteHuman',
+        price: 1000,
+        image: 'https://framerusercontent.com/images/vOICB11iIC1vyH3wvOvhAHshH4.webp?width=1080&height=1080',
+        description:
+          'Rewrites AI-generated text into natural, human-sounding writing that keeps your meaning. Gives several output versions to choose from, with tone control and a built-in AI detection check before you submit. Verification is through Google. Monthly subscription.',
+      },
+      {
+        id: 'humanize-ai-pro',
+        name: 'Humanize AI Pro',
+        price: 1000,
+        image: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTDiY1713iQMRWuRO6tZI04OdzheKAVmb_WI8o52DqJ7g&s=10',
+        description:
+          'Turns AI-generated drafts into smooth, readable text with several rewrite modes, unlimited re-humanizing, and keyword freeze to keep important terms unchanged. Includes a plagiarism check. Verification is through Google. Monthly subscription.',
+      },
     ],
   },
 
@@ -50,7 +66,15 @@ export const CATEGORIES = [
         image:
           'https://cdn.mos.cms.futurecdn.net/kjGiMEev2GDz96oFPN5LSM.jpg',
         description:
-          'Unlimited chat requests and unlimited uploads of PDFs and images for various types of interaction. Choose between ChatGPT5 models and legacy models such as ChatGPT4o. Most Stable Logins provided via ix browser. Monthly subscription.',
+          'Unlimited chat requests and unlimited uploads of PDFs and images for various types of interaction. Choose between the latest GPT-5 models and earlier models from the Legacy models menu. Most Stable Logins provided via ix browser. Monthly subscription.',
+      },
+      {
+        id: 'gpt6-pro-astra',
+        name: 'GPT-6 Pro (Astra)',
+        price: 2000,
+        image: 'https://encrypted-tbn3.gstatic.com/images?q=tbn:ANd9GcSpfsQ41HHFxOzy_-P3eeyN8jNCbH6FsHNOQJBg3hMOTevhiHJb',
+        description:
+          "OpenAI's most capable model, GPT-6 Pro powered by GPT-6 Astra, for deep research, long writing and hard analysis. Unlimited chat requests and unlimited uploads of PDFs and images for various types of interaction. Choose between GPT-6 models, GPT-5.6 models and legacy models from the Legacy models menu. Most Stable Logins provided via Google verification. Monthly subscription.",
       },
       {
         id: 'claudie-ai-pro',
