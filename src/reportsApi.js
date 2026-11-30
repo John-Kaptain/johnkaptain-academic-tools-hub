@@ -32,7 +32,7 @@ async function call(path, { method = 'GET', token, json, body, headers = {} } = 
     headers: {
       ...(json ? { 'Content-Type': 'application/json' } : {}),
       ...(token ? { 'X-Order-Token': token } : {}),
-      ...(path.startsWith('/api/web/orders') ? identityHeaders() : {}),
+      ...(path.startsWith('/api/web/orders') || path.startsWith('/api/web/reseller') ? identityHeaders() : {}),
       ...headers,
     },
     body: json ? JSON.stringify(json) : body,
@@ -43,6 +43,10 @@ async function call(path, { method = 'GET', token, json, body, headers = {} } = 
 }
 
 export const reportsApi = {
+  // JK_RESELLERS_V1: the /reseller page (signed-in reseller only).
+  reseller: () => call('/api/web/reseller'),
+  resellerTopup: (amount, phone) => call('/api/web/reseller/topup', { method: 'POST', json: { amount, phone } }),
+  resellerCheckout: (orderId, token) => call(`/api/web/orders/${orderId}/reseller-checkout`, { method: 'POST', token, json: {} }),
   config: () => call('/api/web/config'),
   createOrder: () => call('/api/web/orders', { method: 'POST' }),
   upload: (orderId, token, file) =>
