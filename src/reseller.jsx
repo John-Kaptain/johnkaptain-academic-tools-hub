@@ -8,6 +8,7 @@ import { createRoot } from 'react-dom/client'
 import './index.css'
 import { account, currentAccount } from './account.js'
 import { reportsApi, REPORTS_API, identityHeaders } from './reportsApi.js'
+import InstallAppButton from './components/InstallAppButton.jsx'
 
 const STAGE = {
   PAID: 'Paid — starting',
@@ -296,8 +297,15 @@ function ResellerApp() {
     <div className="min-h-screen text-gray-900 dark:text-gray-100">
       <header className="site-header text-white shadow-lg">
         <div className="mx-auto max-w-3xl px-4 py-4 flex items-center gap-3">
-          <a href="/" className="text-xl font-extrabold">JK Academic Tools Hub</a>
-          <span className="ml-auto rounded-full bg-white/20 px-3 py-1 text-sm font-semibold">🤝 Reseller</span>
+          <a href="/" className="text-lg sm:text-xl font-extrabold leading-tight">JK Academic Tools Hub</a>
+          <span className="ml-auto whitespace-nowrap rounded-full bg-white/20 px-3 py-1 text-sm font-semibold">🤝 Reseller</span>
+          <InstallAppButton
+            label="📲 App"
+            appName="JK Reseller"
+            installedKey="jk-reseller-app-installed"
+            note="The JK Reseller app opens straight to your balance and reports."
+            className="whitespace-nowrap rounded-full bg-white px-3 py-1 text-sm font-bold text-emerald-800 shadow hover:bg-emerald-50"
+          />
         </div>
       </header>
       <main className="mx-auto max-w-3xl p-4">
@@ -320,6 +328,11 @@ function ResellerApp() {
       </main>
     </div>
   )
+}
+
+// JK_RESELLER_APP_V1: the same service worker as the main site makes this page installable.
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => { navigator.serviceWorker.register('/sw.js').catch(() => {}) })
 }
 
 createRoot(document.getElementById('root')).render(<ResellerApp />)
