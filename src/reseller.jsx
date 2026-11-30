@@ -82,6 +82,14 @@ function Portal() {
     }
   }
   useEffect(() => { load() }, [])
+  // Keep the balance current (top-ups, orders, and changes JK makes in the admin panel):
+  // every 20 s while the page is open, and straight away when the reseller returns to the tab.
+  useEffect(() => {
+    const tick = () => { if (document.visibilityState === 'visible') load() }
+    const t = setInterval(tick, 20000)
+    document.addEventListener('visibilitychange', tick)
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', tick) }
+  }, [])
   // While a top-up is waiting, check every 5 s for up to 2 minutes.
   useEffect(() => {
     if (!waitingTopup) return
@@ -165,8 +173,8 @@ function Portal() {
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex-1">
             <div className="text-sm text-gray-500">Reseller · {me.name}</div>
-            <div className="text-3xl font-extrabold">Ksh {me.balance}</div>
-            <div className="text-sm text-gray-600 dark:text-gray-300">≈ {me.reportsAffordable} report{me.reportsAffordable === 1 ? '' : 's'} · Ksh {me.price} per report (AI + Similarity)</div>
+            <div className="text-3xl font-extrabold">{me.reportsAffordable} report{me.reportsAffordable === 1 ? '' : 's'} left</div>
+            <div className="text-sm text-gray-600 dark:text-gray-300">Balance Ksh {me.balance} · Ksh {me.price} per report (AI + Similarity)</div>
           </div>
           <button className="btn btn-outline" onClick={async () => { await account.signOut(); location.reload() }}>Sign out</button>
         </div>
