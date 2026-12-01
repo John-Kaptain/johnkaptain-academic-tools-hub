@@ -298,12 +298,13 @@ function Portal() {
               </label>
               <button type="button" className="text-red-600 underline disabled:opacity-40 disabled:no-underline" disabled={!anySel}
                 onClick={() => setFiles(files.filter(f => !f.sel))}>Remove selected</button>
-              {me.similarityFilterChoice && (
-                <label className="ml-auto flex items-center gap-2">
-                  <span className="text-gray-500">Apply to all:</span>
-                  <select className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-slate-900 px-2 py-1" value=""
+              {/* Only useful with 2+ documents; the label says what it sets. */}
+              {me.similarityFilterChoice && files.length > 1 && (
+                <label className="flex w-full sm:w-auto sm:ml-auto items-center gap-2">
+                  <span className="shrink-0 text-gray-500">Similarity filter for all documents:</span>
+                  <select className="min-w-0 flex-1 sm:flex-none rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-slate-900 px-2 py-1" value=""
                     onChange={e => e.target.value && setFiles(files.map(f => ({ ...f, filter: e.target.value })))} aria-label="Similarity filtering for all documents">
-                    <option value="">Choose…</option>
+                    <option value="">Set all…</option>
                     {filterOptions}
                   </select>
                 </label>
