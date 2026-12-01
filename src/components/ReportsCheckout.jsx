@@ -103,6 +103,26 @@ function HighlightsOffer({ order, items, defaultPhone, onStatus }) {
   )
 }
 
+// JK_REPORT_DOWNLOADS_V1: a short, clear label for a report in the compact order list.
+function reportLabel(name, count) {
+  const n = String(name || '')
+  if (count <= 2) {
+    if (/similar/i.test(n)) return 'Similarity report'
+    if (/(^|[^a-z])ai([^a-z]|$)|ai[-_ ]?(report|detect|score)|highlight/i.test(n)) return 'AI report'
+  }
+  return n
+}
+// Save several reports one after another (phones allow it when the downloads are spaced out).
+async function downloadAllLinks(urls) {
+  for (const url of urls) {
+    const a = document.createElement('a')
+    a.href = url
+    a.rel = 'noopener'
+    document.body.appendChild(a); a.click(); a.remove()
+    await new Promise(res => setTimeout(res, 900))
+  }
+}
+
 function formatSize(bytes) {
   if (!bytes) return ''
   return bytes > 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.ceil(bytes / 1024)} KB`
@@ -162,8 +182,9 @@ function RecentOrders({ recent, onOpen, onForget }) {
                       key={r.id}
                       className="btn btn-primary !py-1.5 !px-3 text-sm max-w-full truncate"
                       href={reportsApi.reportUrl(o.orderId, o.token, r.id)}
+                      title={`Download ${r.name}`}
                     >
-                      ⬇ {r.name}
+                      ⬇ Download {reportLabel(r.name, st.reports.length)}
                     </a>
                   ))}
                 </div>
@@ -186,6 +207,7 @@ function RecentOrders({ recent, onOpen, onForget }) {
 
 export default function ReportsCheckout({ open, presetType, openOrder, ordersFirst = false, initialFiles = null, onClose }) {
   const [config, setConfig] = useState(null)
+  const [downloadingAll, setDownloadingAll] = useState(false) // JK_REPORT_DOWNLOADS_V1
   const [configError, setConfigError] = useState('')
   const [files, setFiles] = useState([]) // { file, type, filter }
   const [code, setCode] = useState('')
@@ -919,14 +941,25 @@ export default function ReportsCheckout({ open, presetType, openOrder, ordersFir
             {status.reports?.length > 0 && (
               <div className="space-y-2">
                 <div className="font-semibold">Your reports</div>
+                {status.reports.length > 1 && (
+                  <button type="button" className="btn btn-primary w-full text-sm" disabled={downloadingAll}
+                    onClick={async () => {
+                      setDownloadingAll(true)
+                      try { await downloadAllLinks(status.reports.map(r => reportsApi.reportUrl(status.orderId, order.token, r.id))) }
+                      finally { setDownloadingAll(false) }
+                    }}>
+                    {downloadingAll ? 'Downloading…' : `⬇️ Download all ${status.reports.length} reports`}
+                  </button>
+                )}
                 {status.reports.map(r => (
                   <a
                     key={r.id}
-                    className="flex items-center justify-between rounded-xl border border-gray-200 dark:border-gray-700 p-3 hover:bg-gray-50 dark:hover:bg-slate-800"
+                    className="flex items-center gap-2 rounded-xl border border-gray-200 dark:border-gray-700 p-2 pl-3 hover:bg-gray-50 dark:hover:bg-slate-800"
                     href={reportsApi.reportUrl(status.orderId, order.token, r.id)}
+                    aria-label={`Download ${r.name}`}
                   >
-                    <span className="truncate">📄 {r.name}</span>
-                    <span className="text-sm text-blue-600 dark:text-blue-400">Download</span>
+                    <span className="flex-1 min-w-0 break-all text-sm">📄 {r.name}</span>
+                    <span className="shrink-0 rounded-lg bg-emerald-600 px-3 py-2 text-sm font-bold text-white">⬇️ Download</span>
                   </a>
                 ))}
                 <p className="text-xs text-gray-500">
