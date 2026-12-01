@@ -732,7 +732,7 @@ export default function ReportsCheckout({ open, presetType, openOrder, ordersFir
               const abroadOn = intlOn || binanceOn
               return (
                 <div className="space-y-3">
-                  {/* JK_CUSTOMER_WALLET_V1: pay from the prepaid balance (signed in, Turnitin reports only). */}
+                  {/* JK_CUSTOMER_WALLET_V1: pay from the prepaid balance (signed in). */}
                   {wallet && (wallet.balance > 0 || wallet.enabled) && (() => {
                     const enough = priceKnown && wallet.balance >= total
                     return (

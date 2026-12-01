@@ -2,6 +2,7 @@
 import OrderChat from './OrderChat.jsx'
 import { rememberShopOrder, SHOP_API } from '../shopChat.js'
 import { reportsApi } from '../reportsApi.js'
+import ShopWallet from './ShopWallet.jsx'
 
 const BUSINESS_WHATSAPP_E164 = '254701730921'
 const API_BASE = SHOP_API
@@ -388,6 +389,16 @@ export default function Modal({ open, item, onClose }) {
 
         <p className="mt-1 font-semibold">{`Ksh. ${item.price}`}</p>
 
+        {/* JK_WALLET_TOOLS_V1: signed-in customers can pay from their balance or top up here. */}
+        {step === 'payment' && (
+          <ShopWallet item={item} disabled={loading} onPaid={response => {
+            setOrderId(response.orderId)
+            setChatToken(response.chatToken)
+            setStep('waiting')
+            setStatusMessage('Paid from your balance. Confirming…')
+            startPolling(response.orderId, response.chatToken)
+          }} />
+        )}
         {step === 'payment' && (
           <form onSubmit={startCheckout} className="mt-5 space-y-4">
             <div>
