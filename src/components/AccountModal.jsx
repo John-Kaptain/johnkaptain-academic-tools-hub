@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { account, currentAccount } from '../account.js'
+import WalletPanel from './WalletPanel.jsx'
 
 // JK_CUSTOMER_ACCOUNTS_V1: "My account" — sign in with an emailed code and see
 // every order (Turnitin reports and other services) on any device.
@@ -127,6 +128,7 @@ export default function AccountModal({ open, onClose, onOpenReport, onOpenShop }
               You stay signed in on this device. Orders you place while signed in are saved here automatically, and re-checking the same
               file within 24 hours gets the 🔁 Recheck price.
             </p>
+            <WalletPanel />
             {orders === null && !error && <p className="text-sm">Loading your orders…</p>}
             {orders && !orders.length && <p className="text-sm text-gray-500">No orders yet.</p>}
             {orders && orders.map(o => (
