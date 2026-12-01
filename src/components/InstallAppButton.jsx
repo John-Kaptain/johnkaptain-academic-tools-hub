@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react'
 // - Chrome/Edge/Samsung Internet that can install: their install prompt.
 // - Otherwise (e.g. opened inside Telegram or WhatsApp, or the browser hasn't
 //   offered it yet): simple steps for this phone.
-const INSTALLED_KEY = 'jk-app-installed'
+const DEFAULT_KEY = 'jk-app-installed'
 const isStandalone = () =>
   window.matchMedia?.('(display-mode: standalone)').matches || window.navigator.standalone === true
 const ua = () => navigator.userAgent || ''
@@ -12,14 +12,11 @@ const isIos = () => /iPhone|iPad|iPod/.test(ua())
 // Browsers built into chat/social apps cannot install web apps.
 const inAppBrowser = () => /Telegram|WhatsApp|FBAN|FBAV|Instagram|Line\/|MicroMessenger|; wv\)/i.test(ua())
 
-function remembered() {
-  try { return localStorage.getItem(INSTALLED_KEY) === '1' } catch { return false }
-}
-function remember() {
-  try { localStorage.setItem(INSTALLED_KEY, '1') } catch { /* ignore */ }
-}
-
-export default function InstallAppButton({ className = '', label = '📲 Install app' }) {
+// JK_RESELLER_APP_V1: the reseller page is a separate app, remembered under its own key.
+export default function InstallAppButton({ className = '', label = '📲 Install app', appName = 'JK Tools Hub', installedKey = DEFAULT_KEY,
+  note = 'The app opens straight to your orders and can notify you when your reports are ready.' }) {
+  const remembered = () => { try { return localStorage.getItem(installedKey) === '1' } catch { return false } }
+  const remember = () => { try { localStorage.setItem(installedKey, '1') } catch { /* ignore */ } }
   const [prompt, setPrompt] = useState(null)
   const [hidden, setHidden] = useState(() => {
     if (isStandalone()) { remember(); return true } // opened as the app: this phone has it
@@ -32,7 +29,7 @@ export default function InstallAppButton({ className = '', label = '📲 Install
       e.preventDefault()
       setPrompt(e)
       // The browser offers install, so the app isn't installed here (any more).
-      try { localStorage.removeItem(INSTALLED_KEY) } catch { /* ignore */ }
+      try { localStorage.removeItem(installedKey) } catch { /* ignore */ }
       setHidden(isStandalone())
     }
     const onInstalled = () => { remember(); setHidden(true); setPrompt(null) }
@@ -84,13 +81,11 @@ export default function InstallAppButton({ className = '', label = '📲 Install
             className="w-full max-w-sm rounded-2xl bg-white dark:bg-slate-900 p-5 text-gray-900 dark:text-gray-100 shadow-xl"
             onClick={e => e.stopPropagation()}
           >
-            <h2 className="text-lg font-bold">📲 Get the JK Tools Hub app</h2>
+            <h2 className="text-lg font-bold">📲 Get the {appName} app</h2>
             <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm">
               {steps.map((s, i) => <li key={i}>{s}</li>)}
             </ol>
-            <p className="mt-3 text-xs text-gray-500 dark:text-gray-400">
-              The app opens straight to your orders and can notify you when your reports are ready.
-            </p>
+            <p className="mt-3 text-xs text-gray-500 dark:text-gray-400">{note}</p>
             <button
               type="button"
               onClick={() => setHelp(false)}

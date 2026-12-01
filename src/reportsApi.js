@@ -49,7 +49,9 @@ export const reportsApi = {
   // JK_RESELLER_REQUESTS_V1: a signed-in visitor asks to become a reseller.
   resellerRequest: () => call('/api/web/reseller/request'),
   sendResellerRequest: (name, phone) => call('/api/web/reseller/request', { method: 'POST', json: { name, phone } }),
-  resellerCheckout: (orderId, token) => call(`/api/web/orders/${orderId}/reseller-checkout`, { method: 'POST', token, json: {} }),
+  resellerCheckout: (orderId, token, filters) => call(`/api/web/orders/${orderId}/reseller-checkout`, { method: 'POST', token, json: filters ? { filters } : {} }),
+  // JK_RESELLER_FILES_V1: delete several delivered orders (documents and reports) at once.
+  resellerDelete: orderIds => call('/api/web/reseller/orders/delete', { method: 'POST', json: { orderIds } }),
   config: () => call('/api/web/config'),
   createOrder: () => call('/api/web/orders', { method: 'POST' }),
   upload: (orderId, token, file) =>
