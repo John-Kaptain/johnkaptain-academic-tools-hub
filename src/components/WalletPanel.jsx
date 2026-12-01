@@ -52,11 +52,11 @@ export default function WalletPanel() {
   return (
     <div className="rounded-xl border border-emerald-300 dark:border-emerald-800 bg-emerald-50/60 dark:bg-emerald-950/30 p-3 space-y-2">
       <div className="flex items-baseline justify-between gap-2">
-        <strong>💳 Turnitin balance</strong>
+        <strong>💳 My balance</strong>
         <span className="text-xl font-extrabold">Ksh {w.balance}</span>
       </div>
       {checks !== null && (
-        <p className="text-xs text-gray-600 dark:text-gray-300">≈ {checks} full check{checks === 1 ? '' : 's'} (AI + Similarity) · pay any Turnitin order in one tap with “💳 Pay with balance”.</p>
+        <p className="text-xs text-gray-600 dark:text-gray-300">≈ {checks} full Turnitin check{checks === 1 ? '' : 's'} · pay Turnitin orders and Other services in one tap with “💳 Pay with balance”.</p>
       )}
       {w.enabled && (
         <form onSubmit={topup} className="space-y-2">
@@ -69,7 +69,8 @@ export default function WalletPanel() {
             {waiting ? 'Waiting for payment…' : `💳 Top up Ksh ${n || 0}${bonus ? ` (+ Ksh ${bonus} bonus)` : ''}`}
           </button>
           <p className="text-xs text-gray-500">
-            Minimum Ksh {w.minTopup}.{w.bonus ? ` Top up Ksh ${w.bonus.from} or more and get ${w.bonus.percent}% extra.` : ''} For Turnitin reports only; balances can't be withdrawn.
+            Minimum Ksh {w.minTopup}.{w.bonus ? ` Top up Ksh ${w.bonus.from} or more and get ${w.bonus.percent}% extra.` : ''}
+            {w.toolBonus ? ` Topping up for a tool? Do it from that tool's card: ${w.toolBonus.multiple}× its price or more gets ${w.toolBonus.percent}% extra.` : ''} Balances can't be withdrawn.
           </p>
         </form>
       )}
