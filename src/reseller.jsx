@@ -115,6 +115,7 @@ function Portal() {
   const [files, setFiles] = useState([])
   const [picked, setPicked] = useState(() => new Set()) // orders ticked for deletion
   const [downloading, setDownloading] = useState('') // which report is being fetched
+  const [refreshing, setRefreshing] = useState('') // JK_RESELLER_REFRESH_V1: '' | 'busy' | 'done'
   const [busy, setBusy] = useState('')
   const [count, setCount] = useState(1) // reports to top up for
   const [phone, setPhone] = useState('')
@@ -242,6 +243,13 @@ function Portal() {
     </>
   )
 
+  // Refresh button: spins while loading (at least ~0.6 s so it's visible), then shows "Updated".
+  async function manualRefresh() {
+    setRefreshing('busy')
+    await Promise.all([load(), new Promise(res => setTimeout(res, 600))])
+    setRefreshing('done')
+    setTimeout(() => setRefreshing(r => (r === 'done' ? '' : r)), 1500)
+  }
   async function downloadAll(o) {
     setDownloading(o.orderId + ':all')
     for (const r of o.reports) {
@@ -361,7 +369,10 @@ function Portal() {
 
       <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 shadow">
         <div className="flex items-center gap-2"><h2 className="text-lg font-bold flex-1">My reports</h2>
-          <button className="btn btn-outline text-sm" onClick={load}>🔄 Refresh</button></div>
+          <button className="btn btn-outline text-sm inline-flex items-center gap-1.5" onClick={manualRefresh} disabled={refreshing === 'busy'} aria-live="polite">
+            <span className={refreshing === 'busy' ? 'inline-block animate-spin' : 'inline-block'} aria-hidden="true">{refreshing === 'done' ? '✅' : '🔄'}</span>
+            {refreshing === 'busy' ? 'Refreshing…' : refreshing === 'done' ? 'Updated' : 'Refresh'}
+          </button></div>
         {deletable.length > 0 && (
           <div className="mt-3 flex flex-wrap items-center gap-3 text-sm">
             <label className="flex items-center gap-2 font-semibold">
