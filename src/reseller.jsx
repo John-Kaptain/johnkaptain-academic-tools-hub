@@ -114,6 +114,7 @@ function Portal() {
   // JK_RESELLER_FILES_V1: each upload is { file, filter, sel }.
   const [files, setFiles] = useState([])
   const [picked, setPicked] = useState(() => new Set()) // orders ticked for deletion
+  const [downloading, setDownloading] = useState('') // which report is being fetched
   const [busy, setBusy] = useState('')
   const [count, setCount] = useState(1) // reports to top up for
   const [phone, setPhone] = useState('')
@@ -241,14 +242,23 @@ function Portal() {
     </>
   )
 
-  async function download(orderId, report) {
+  async function downloadAll(o) {
+    setDownloading(o.orderId + ':all')
+    for (const r of o.reports) {
+      await download(o.orderId, r, true)
+      await new Promise(res => setTimeout(res, 700)) // phones allow several downloads when spaced out
+    }
+    setDownloading('')
+  }
+  async function download(orderId, report, inBatch = false) {
+    if (!inBatch) setDownloading(orderId + ':' + report.id)
     try {
       const res = await fetch(`${REPORTS_API}/api/web/reseller/orders/${encodeURIComponent(orderId)}/reports/${report.id}`, { headers: identityHeaders() })
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Download failed')
       const url = URL.createObjectURL(await res.blob())
       const a = document.createElement('a'); a.href = url; a.download = report.name
       document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 10000)
-    } catch (err) { setError(err.message) }
+    } catch (err) { setError(err.message) } finally { if (!inBatch) setDownloading('') }
   }
 
   return (
@@ -378,9 +388,23 @@ function Portal() {
                   {o.amount ? <span className="text-gray-500">Ksh {o.amount}</span> : null}
                 </div>
                 {(o.files || []).length > 0 && <div className="mt-1 text-xs text-gray-500">{o.files.map(f => f.name).join(' · ')}</div>}
+                {/* JK_RESELLER_DOWNLOADS_V1: one clear Download button per report, plus Download all. */}
                 {(o.reports || []).length > 0 && (
-                  <div className="mt-2 flex flex-wrap gap-2">
-                    {o.reports.map(r => <button key={r.id} className="btn btn-outline text-sm" onClick={() => download(o.orderId, r)}>⬇ {r.name}</button>)}
+                  <div className="mt-3 space-y-2">
+                    {o.reports.length > 1 && (
+                      <button type="button" className="btn btn-primary w-full text-sm" disabled={Boolean(downloading)} onClick={() => downloadAll(o)}>
+                        {downloading === o.orderId + ':all' ? 'Downloading…' : `⬇️ Download all ${o.reports.length} reports`}
+                      </button>
+                    )}
+                    {o.reports.map(r => (
+                      <div key={r.id} className="flex items-center gap-2 rounded-lg bg-gray-50 dark:bg-slate-800 p-2">
+                        <span className="flex-1 min-w-0 break-all text-sm">📄 {r.name}</span>
+                        <button type="button" className="shrink-0 rounded-lg bg-emerald-600 px-3 py-2 text-sm font-bold text-white hover:bg-emerald-700 disabled:opacity-60"
+                          disabled={Boolean(downloading)} onClick={() => download(o.orderId, r)} aria-label={`Download ${r.name}`}>
+                          {downloading === o.orderId + ':' + r.id ? 'Downloading…' : '⬇️ Download'}
+                        </button>
+                      </div>
+                    ))}
                   </div>
                 )}
               </div>
