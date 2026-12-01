@@ -103,15 +103,6 @@ function HighlightsOffer({ order, items, defaultPhone, onStatus }) {
   )
 }
 
-// JK_REPORT_DOWNLOADS_V1: a short, clear label for a report in the compact order list.
-function reportLabel(name, count) {
-  const n = String(name || '')
-  if (count <= 2) {
-    if (/similar/i.test(n)) return 'Similarity report'
-    if (/(^|[^a-z])ai([^a-z]|$)|ai[-_ ]?(report|detect|score)|highlight/i.test(n)) return 'AI report'
-  }
-  return n
-}
 // Save several reports one after another (phones allow it when the downloads are spaced out).
 async function downloadAllLinks(urls) {
   for (const url of urls) {
@@ -142,6 +133,7 @@ const GLANCE = {
 }
 function RecentOrders({ recent, onOpen, onForget }) {
   const [info, setInfo] = useState({})
+  const [busyAll, setBusyAll] = useState('')
   useEffect(() => {
     let alive = true
     recent.slice(0, 10).forEach(o => {
@@ -155,7 +147,7 @@ function RecentOrders({ recent, onOpen, onForget }) {
   return (
     <div className="mt-6 border-t border-gray-200 dark:border-gray-700 pt-4">
       <div className="font-semibold">📄 Your reports</div>
-      <p className="text-xs text-gray-500 dark:text-gray-400">Your orders on this device. Tap ⬇ to download a report.</p>
+      <p className="text-xs text-gray-500 dark:text-gray-400">Your orders on this device. Tap ⬇️ Download to save a report.</p>
       <div className="mt-3 space-y-3">
         {recent.map(o => {
           const st = info[o.orderId]
@@ -176,15 +168,27 @@ function RecentOrders({ recent, onOpen, onForget }) {
                 <span className={`shrink-0 text-sm font-semibold ${color}`}>{label}</span>
               </div>
               {st?.reports?.length > 0 && !st.deleted && (
-                <div className="mt-2 flex flex-wrap gap-2">
+                // JK_REPORT_DOWNLOADS_V2: same rows as the reseller page (name + green Download), plus Download all.
+                <div className="mt-2 space-y-2">
+                  {st.reports.length > 1 && (
+                    <button type="button" className="btn btn-primary w-full text-sm" disabled={busyAll === o.orderId}
+                      onClick={async () => {
+                        setBusyAll(o.orderId)
+                        try { await downloadAllLinks(st.reports.map(r => reportsApi.reportUrl(o.orderId, o.token, r.id))) }
+                        finally { setBusyAll('') }
+                      }}>
+                      {busyAll === o.orderId ? 'Downloading…' : `⬇️ Download all ${st.reports.length} reports`}
+                    </button>
+                  )}
                   {st.reports.map(r => (
                     <a
                       key={r.id}
-                      className="btn btn-primary !py-1.5 !px-3 text-sm max-w-full truncate"
+                      className="flex items-center gap-2 rounded-lg bg-gray-50 dark:bg-slate-800 p-2"
                       href={reportsApi.reportUrl(o.orderId, o.token, r.id)}
-                      title={`Download ${r.name}`}
+                      aria-label={`Download ${r.name}`}
                     >
-                      ⬇ Download {reportLabel(r.name, st.reports.length)}
+                      <span className="flex-1 min-w-0 break-all text-sm">📄 {r.name}</span>
+                      <span className="shrink-0 rounded-lg bg-emerald-600 px-3 py-2 text-sm font-bold text-white">⬇️ Download</span>
                     </a>
                   ))}
                 </div>
