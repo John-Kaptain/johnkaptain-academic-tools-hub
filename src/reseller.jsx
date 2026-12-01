@@ -62,7 +62,9 @@ function Portal() {
   const [denied, setDenied] = useState('')
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  // JK_RESELLER_FILES_V1: each upload is { file, filter, sel }.
   const [files, setFiles] = useState([])
+  const [picked, setPicked] = useState(() => new Set()) // orders ticked for deletion
   const [busy, setBusy] = useState('')
   const [count, setCount] = useState(1) // reports to top up for
   const [phone, setPhone] = useState('')
@@ -131,7 +133,7 @@ function Portal() {
       if (!['.pdf', '.docx', '.doc'].includes(ext)) { setError(`${f.name}: only PDF, DOC and DOCX files.`); continue }
       if (f.size > 20 * 1024 * 1024) { setError(`${f.name}: larger than 20 MB.`); continue }
       if (next.length >= max) { setError(`Up to ${max} documents per order.`); break }
-      if (!next.some(x => x.name === f.name && x.size === f.size)) next.push(f)
+      if (!next.some(x => x.file.name === f.name && x.file.size === f.size)) next.push({ file: f, filter: 'FILTERED', sel: false })
     }
     setFiles(next)
   }
@@ -141,11 +143,11 @@ function Portal() {
       setBusy('Creating order…')
       const created = await reportsApi.createOrder()
       for (let i = 0; i < files.length; i++) {
-        setBusy(`Uploading ${i + 1} of ${files.length}: ${files[i].name}`)
-        await reportsApi.upload(created.orderId, created.token, files[i])
+        setBusy(`Uploading ${i + 1} of ${files.length}: ${files[i].file.name}`)
+        await reportsApi.upload(created.orderId, created.token, files[i].file)
       }
       setBusy('Submitting…')
-      await reportsApi.resellerCheckout(created.orderId, created.token)
+      await reportsApi.resellerCheckout(created.orderId, created.token, me.similarityFilterChoice ? files.map(f => f.filter) : null)
       setFiles([])
       setNotice(`Order submitted: ${files.length} report${files.length > 1 ? 's' : ''}, Ksh ${total} taken from your balance. Reports appear below when ready.`)
       await load()
@@ -160,6 +162,33 @@ function Portal() {
       setWaitingTopup(true)
     } catch (err) { setError(err.message) } finally { setBusy('') }
   }
+  const canDelete = o => ['DELIVERED', 'CANCELLED', 'PAYMENT_FAILED'].includes(o.stage)
+  const deletable = me.orders.filter(canDelete)
+  const allPicked = deletable.length > 0 && deletable.every(o => picked.has(o.orderId))
+  const togglePick = id => setPicked(p => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n })
+  async function deleteOrders() {
+    const ids = [...picked].filter(id => deletable.some(o => o.orderId === id))
+    if (!ids.length) return
+    if (!window.confirm(`Delete ${ids.length} order${ids.length > 1 ? 's' : ''} (documents and reports) from our server? This cannot be undone.`)) return
+    setError(''); setNotice('')
+    try {
+      setBusy('Deleting…')
+      const { results } = await reportsApi.resellerDelete(ids)
+      const failed = results.filter(r => !r.ok)
+      setPicked(new Set())
+      setNotice(failed.length ? `Deleted ${results.length - failed.length}. Not deleted: ${failed.map(r => `${r.orderId} (${r.error})`).join('; ')}` : `Deleted ${results.length} order${results.length > 1 ? 's' : ''}.`)
+      await load()
+    } catch (err) { setError(err.message) } finally { setBusy('') }
+  }
+  const anySel = files.some(f => f.sel)
+  const allSel = files.length > 0 && files.every(f => f.sel)
+  const filterOptions = (
+    <>
+      <option value="FILTERED">Filter quotes + bibliography</option>
+      {me.clientUnfilteredAvailable !== false && <option value="UNFILTERED">Do not filter</option>}
+    </>
+  )
+
   async function download(orderId, report) {
     try {
       const res = await fetch(`${REPORTS_API}/api/web/reseller/orders/${encodeURIComponent(orderId)}/reports/${report.id}`, { headers: identityHeaders() })
@@ -209,14 +238,43 @@ function Portal() {
           <input ref={inputRef} type="file" multiple accept=".pdf,.doc,.docx" className="hidden" onChange={e => { addFiles(e.target.files); e.target.value = '' }} />
         </div>
         {files.length > 0 && (
-          <ul className="mt-3 space-y-1 text-sm">
-            {files.map((f, i) => (
-              <li key={f.name + i} className="flex items-center gap-2">
-                <span className="flex-1 truncate">{i + 1}. {f.name}</span>
-                <button className="text-red-600 underline" onClick={() => setFiles(files.filter((_, k) => k !== i))}>Remove</button>
-              </li>
-            ))}
-          </ul>
+          <div className="mt-3">
+            <div className="flex flex-wrap items-center gap-3 text-sm">
+              <label className="flex items-center gap-2 font-semibold">
+                <input type="checkbox" className="h-4 w-4" checked={allSel} onChange={() => setFiles(files.map(f => ({ ...f, sel: !allSel })))} />
+                Select all
+              </label>
+              <button type="button" className="text-red-600 underline disabled:opacity-40 disabled:no-underline" disabled={!anySel}
+                onClick={() => setFiles(files.filter(f => !f.sel))}>Remove selected</button>
+              {me.similarityFilterChoice && (
+                <label className="ml-auto flex items-center gap-2">
+                  <span className="text-gray-500">Apply to all:</span>
+                  <select className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-slate-900 px-2 py-1" value=""
+                    onChange={e => e.target.value && setFiles(files.map(f => ({ ...f, filter: e.target.value })))} aria-label="Similarity filtering for all documents">
+                    <option value="">Choose…</option>
+                    {filterOptions}
+                  </select>
+                </label>
+              )}
+            </div>
+            <ul className="mt-2 space-y-2 text-sm">
+              {files.map((f, i) => (
+                <li key={f.file.name + i} className="flex flex-wrap items-center gap-2 rounded-xl border border-gray-200 dark:border-gray-700 p-2">
+                  <input type="checkbox" className="h-4 w-4" checked={f.sel} aria-label={`Select ${f.file.name}`}
+                    onChange={() => setFiles(files.map((x, k) => (k === i ? { ...x, sel: !x.sel } : x)))} />
+                  <span className="flex-1 min-w-0 break-all">{i + 1}. {f.file.name}</span>
+                  <button className="text-red-600 underline sm:order-last" onClick={() => setFiles(files.filter((_, k) => k !== i))}>Remove</button>
+                  {me.similarityFilterChoice && (
+                    <select className="w-full sm:w-auto rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-slate-900 px-2 py-1" value={f.filter}
+                      title="Similarity filtering" aria-label={`Similarity filtering for ${f.file.name}`}
+                      onChange={e => setFiles(files.map((x, k) => (k === i ? { ...x, filter: e.target.value } : x)))}>
+                      {filterOptions}
+                    </select>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
         )}
         {files.length > 0 && (
           <div className="mt-3">
@@ -241,11 +299,27 @@ function Portal() {
       <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 shadow">
         <div className="flex items-center gap-2"><h2 className="text-lg font-bold flex-1">My reports</h2>
           <button className="btn btn-outline text-sm" onClick={load}>🔄 Refresh</button></div>
+        {deletable.length > 0 && (
+          <div className="mt-3 flex flex-wrap items-center gap-3 text-sm">
+            <label className="flex items-center gap-2 font-semibold">
+              <input type="checkbox" className="h-4 w-4" checked={allPicked}
+                onChange={() => setPicked(allPicked ? new Set() : new Set(deletable.map(o => o.orderId)))} />
+              Select all finished
+            </label>
+            <button type="button" className="btn btn-outline text-sm text-red-600" disabled={Boolean(busy) || picked.size === 0} onClick={deleteOrders}>
+              🗑 Delete selected{picked.size ? ` (${picked.size})` : ''}
+            </button>
+            <span className="text-xs text-gray-500">Download your reports first. Orders still being checked can't be deleted yet.</span>
+          </div>
+        )}
         {me.orders.length === 0 ? <p className="mt-2 text-sm text-gray-500">No orders yet.</p> : (
           <div className="mt-3 space-y-3">
             {me.orders.map(o => (
               <div key={o.orderId} className="rounded-xl border border-gray-200 dark:border-gray-700 p-3">
-                <div className="flex flex-wrap gap-2 text-sm">
+                <div className="flex flex-wrap items-center gap-2 text-sm">
+                  {canDelete(o) && (
+                    <input type="checkbox" className="h-4 w-4" checked={picked.has(o.orderId)} aria-label={`Select order ${o.orderId}`} onChange={() => togglePick(o.orderId)} />
+                  )}
                   <strong>Order {o.orderId}</strong>
                   <span className="text-gray-500">{when(o.createdAt)}</span>
                   <span className="rounded-full bg-gray-100 dark:bg-slate-800 px-2">{STAGE[o.stage] || o.stage}</span>
