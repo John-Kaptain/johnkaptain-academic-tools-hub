@@ -270,6 +270,14 @@ export default function ReportsCheckout({ open, presetType, openOrder, ordersFir
   }, [config])
   // The card button the customer clicked decides the first choice.
   const defaultType = services.find(s => s.type === presetType)?.type || services[0]?.type || ''
+  // JK_CUSTOMER_WALLET_V1: a signed-in customer's prepaid balance (pays Turnitin orders in one tap).
+  const [wallet, setWallet] = useState(null)
+  useEffect(() => {
+    if (!open || !config?.wallet?.enabled || !currentAccount()) { setWallet(null); return }
+    let live = true
+    reportsApi.wallet().then(w => { if (live) setWallet(w) }).catch(() => { if (live) setWallet(null) })
+    return () => { live = false }
+  }, [open, config?.wallet?.enabled])
   // JK_WEB_IDENTITY_V1: RECHECK for signed-in customers (same file within 24 h of a paid check).
   const [recheckable, setRecheckable] = useState({})
   const fileNames = files.map(f => f.file.name).join('\n')
@@ -437,7 +445,11 @@ export default function ReportsCheckout({ open, presetType, openOrder, ordersFir
       }
       const choices = files.map(f => ({ type: f.type, filter: config.similarityFilterChoice ? f.filter : undefined }))
       let res
-      if (method === 'binance') {
+      if (method === 'wallet') {
+        setBusy('Paying from your balance…')
+        res = await reportsApi.walletCheckout(current.orderId, current.token, { files: choices, code: needsCode ? code : '' })
+        reportsApi.wallet().then(setWallet).catch(() => {})
+      } else if (method === 'binance') {
         setBusy('Preparing Binance payment…')
         res = await reportsApi.binance(current.orderId, current.token, { files: choices })
       } else if (method === 'intl') {
@@ -720,6 +732,24 @@ export default function ReportsCheckout({ open, presetType, openOrder, ordersFir
               const abroadOn = intlOn || binanceOn
               return (
                 <div className="space-y-3">
+                  {/* JK_CUSTOMER_WALLET_V1: pay from the prepaid balance (signed in, Turnitin reports only). */}
+                  {wallet && (wallet.balance > 0 || wallet.enabled) && (() => {
+                    const enough = priceKnown && wallet.balance >= total
+                    return (
+                      <div>
+                        <button type="button" className="btn w-full flex flex-col items-center !py-3 bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-60"
+                          disabled={!files.length || Boolean(busy) || !enough} onClick={e => pay(e, 'wallet')}>
+                          <span>💳 Pay with balance{files.length && priceKnown ? ` — Ksh ${total}` : ''}</span>
+                          <span className="text-xs font-normal opacity-90">Your balance: Ksh {wallet.balance}</span>
+                        </button>
+                        {files.length > 0 && priceKnown && !enough && (
+                          <p className="mt-1 text-xs text-amber-700 dark:text-amber-400">
+                            Not enough balance for this order. Top up in 👤 My account, or pay with M-Pesa below.
+                          </p>
+                        )}
+                      </div>
+                    )
+                  })()}
                   <div className={`grid gap-3 ${abroadOn ? 'grid-cols-2' : 'grid-cols-1'}`}>
                     {/* JK_PAY_CHOICE_HIGHLIGHT_V1: the blue (selected) look follows the customer's choice.
                         While "outside Kenya" is chosen, tapping M-Pesa switches back to it first. */}

@@ -32,7 +32,7 @@ async function call(path, { method = 'GET', token, json, body, headers = {} } = 
     headers: {
       ...(json ? { 'Content-Type': 'application/json' } : {}),
       ...(token ? { 'X-Order-Token': token } : {}),
-      ...(path.startsWith('/api/web/orders') || path.startsWith('/api/web/reseller') ? identityHeaders() : {}),
+      ...(path.startsWith('/api/web/orders') || path.startsWith('/api/web/reseller') || path.startsWith('/api/web/wallet') ? identityHeaders() : {}),
       ...headers,
     },
     body: json ? JSON.stringify(json) : body,
@@ -49,6 +49,10 @@ export const reportsApi = {
   // JK_RESELLER_REQUESTS_V1: a signed-in visitor asks to become a reseller.
   resellerRequest: () => call('/api/web/reseller/request'),
   sendResellerRequest: (name, phone) => call('/api/web/reseller/request', { method: 'POST', json: { name, phone } }),
+  // JK_CUSTOMER_WALLET_V1: signed-in customer's prepaid balance (Turnitin reports only).
+  wallet: () => call('/api/web/wallet'),
+  walletTopup: (amount, phone) => call('/api/web/wallet/topup', { method: 'POST', json: { amount, phone } }),
+  walletCheckout: (orderId, token, payload) => call(`/api/web/orders/${orderId}/wallet-checkout`, { method: 'POST', token, json: payload }),
   resellerCheckout: (orderId, token, filters) => call(`/api/web/orders/${orderId}/reseller-checkout`, { method: 'POST', token, json: filters ? { filters } : {} }),
   // JK_RESELLER_FILES_V1: delete several delivered orders (documents and reports) at once.
   resellerDelete: orderIds => call('/api/web/reseller/orders/delete', { method: 'POST', json: { orderIds } }),
