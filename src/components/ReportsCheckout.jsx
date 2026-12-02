@@ -114,6 +114,9 @@ async function downloadAllLinks(urls) {
   }
 }
 
+// JK_PPTX_SIMILARITY_ONLY_V1
+const isPptx = name => /\.pptx$/i.test(String(name || ''))
+
 function formatSize(bytes) {
   if (!bytes) return ''
   return bytes > 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.ceil(bytes / 1024)} KB`
@@ -325,6 +328,15 @@ export default function ReportsCheckout({ open, presetType, openOrder, ordersFir
         break
       }
       if (next.some(f => f.file.name === file.name && f.file.size === file.size)) continue
+      // JK_PPTX_SIMILARITY_ONLY_V1: PowerPoint files get a Similarity report only (like Turnitin).
+      if (isPptx(file.name)) {
+        if (!services.some(sv => sv.type === 'SIMILARITY')) {
+          setError(`${file.name}: PowerPoint files can only get a Similarity report, which isn't available right now. Please send it as a PDF or DOCX.`)
+          continue
+        }
+        next.push({ file, type: 'SIMILARITY', filter: 'FILTERED' })
+        continue
+      }
       next.push({ file, type: defaultType, filter: 'FILTERED' })
     }
     setFiles(next)
@@ -674,10 +686,10 @@ export default function ReportsCheckout({ open, presetType, openOrder, ordersFir
                     value={f.type}
                     onChange={e => setFiles(files.map((x, k) => (k === i ? { ...x, type: e.target.value } : x)))}
                   >
-                    {recheckable[f.file.name] && (
+                    {recheckable[f.file.name] && !isPptx(f.file.name) && (
                       <option value="RECHECK">🔁 Recheck (AI + Similarity) — Ksh. {recheckable[f.file.name].price}</option>
                     )}
-                    {services.map(s => (
+                    {services.filter(s => !isPptx(f.file.name) || s.type === 'SIMILARITY').map(s => (
                       <option key={s.type} value={s.type}>
                         {s.label}
                         {(f.long && config?.longEssay ? longPrice(s.type) : s.price) != null ? ` — Ksh. ${f.long && config?.longEssay ? longPrice(s.type) : s.price}` : ''}
@@ -696,6 +708,11 @@ export default function ReportsCheckout({ open, presetType, openOrder, ordersFir
                     </select>
                   )}
                 </div>
+                {isPptx(f.file.name) && (
+                  <p className="mt-1 text-xs text-gray-600 dark:text-gray-300">
+                    ℹ️ PowerPoint files get a Similarity report only (Turnitin gives no AI writing report for slides). For an AI report too, send it as a PDF or DOCX.
+                  </p>
+                )}
               </div>
             ))}
 
