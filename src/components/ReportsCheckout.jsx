@@ -117,6 +117,45 @@ async function downloadAllLinks(urls) {
 // JK_PPTX_SIMILARITY_ONLY_V1
 const isPptx = name => /\.pptx$/i.test(String(name || ''))
 
+// JK_CANCEL_REFUND_V1: when a paid order's reports are late (CANCEL_AFTER_MINUTES after payment),
+// the customer can cancel and get the amount back to their balance (signed-in customers only).
+function CancelRefundBox({ status, order, onStatus }) {
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState('')
+  const c = status?.cancelRefund
+  if (!c || status?.deleted) return null
+  if (c.cancelled) {
+    return (
+      <p className="rounded-xl bg-amber-50 dark:bg-amber-900/30 p-3 text-sm">
+        ✖ Order cancelled. Ksh {c.amount} was added to your balance (👤 My account → 💳 My balance) for your next order.
+      </p>
+    )
+  }
+  const signedIn = Boolean(currentAccount())
+  if (!c.canCancel) {
+    const at = new Date(c.availableAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    return <p className="text-xs text-gray-500">If your reports haven't arrived by {at}, you can cancel here and get Ksh {c.amount} back as balance.</p>
+  }
+  async function go() {
+    if (!window.confirm(`Cancel this order and get Ksh ${c.amount} back to your balance? Reports that arrive later won't be sent.`)) return
+    setBusy(true); setMsg('')
+    try {
+      const r = await reportsApi.cancelRefund(order.orderId, order.token)
+      if (r.status) onStatus(r.status)
+    } catch (err) { setMsg(err.message) } finally { setBusy(false) }
+  }
+  return (
+    <div className="rounded-xl border border-amber-300 dark:border-amber-700 p-3 space-y-2">
+      <p className="text-sm">Your reports are taking longer than usual. You can wait, or cancel and get <strong>Ksh {c.amount}</strong> back as balance for your next order.</p>
+      {!signedIn && <p className="text-sm font-semibold">👤 Sign in with your email (top of the page) to cancel and get your Ksh {c.amount} back.</p>}
+      <button type="button" className="btn btn-outline w-full text-red-600" disabled={busy || !signedIn} onClick={go}>
+        {busy ? 'Cancelling…' : `✖ Cancel and get Ksh ${c.amount} back`}
+      </button>
+      {msg && <p className="text-sm text-red-600 dark:text-red-400">{msg}</p>}
+    </div>
+  )
+}
+
 function formatSize(bytes) {
   if (!bytes) return ''
   return bytes > 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.ceil(bytes / 1024)} KB`
@@ -845,6 +884,7 @@ export default function ReportsCheckout({ open, presetType, openOrder, ordersFir
             {['PAID', 'PROCESSING', 'PARTLY_DELIVERED'].includes(stage) && !status.deleted && (
               <NotifyButton label="🔔 Notify me when my reports are ready" />
             )}
+            <CancelRefundBox status={status} order={order} onStatus={setStatus} />
 
             {status.paymentMethod === 'BINANCE_USDT' && status.binance && stage === 'PAYMENT' && (
               <div className="rounded-xl border-2 border-yellow-400 p-3 space-y-3">

@@ -70,6 +70,9 @@ export const reportsApi = {
   resend: (orderId, token, phone) =>
     call(`/api/web/orders/${orderId}/resend`, { method: 'POST', token, json: phone ? { phone } : {} }),
   cancel: (orderId, token) => call(`/api/web/orders/${orderId}/cancel`, { method: 'POST', token }),
+  // JK_CANCEL_REFUND_V1: cancel a paid order whose reports are late; refund to the balance.
+  cancelRefund: (orderId, token) => call(`/api/web/orders/${orderId}/cancel-refund`, { method: 'POST', token, json: {} }),
+  resellerCancel: orderId => call(`/api/web/reseller/orders/${encodeURIComponent(orderId)}/cancel`, { method: 'POST', json: {} }),
   deleteData: (orderId, token) => call(`/api/web/orders/${orderId}/delete`, { method: 'POST', token }),
   message: (orderId, token, text) => call(`/api/web/orders/${orderId}/message`, { method: 'POST', token, json: { text } }),
   highlights: (orderId, token, fileId, phone) =>

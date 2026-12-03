@@ -216,6 +216,16 @@ function Portal() {
       setWaitingTopup(true)
     } catch (err) { setError(err.message) } finally { setBusy('') }
   }
+  async function cancelOrder(o) {
+    if (!window.confirm(`Cancel order ${o.orderId}? Ksh ${o.cancelRefund.amount} goes back to your balance, and reports that arrive later won't be sent.`)) return
+    setError(''); setNotice('')
+    try {
+      setBusy('Cancelling…')
+      await reportsApi.resellerCancel(o.orderId)
+      setNotice(`Order ${o.orderId} cancelled. Ksh ${o.cancelRefund.amount} is back in your balance.`)
+      await load()
+    } catch (err) { setError(err.message) } finally { setBusy('') }
+  }
   const canDelete = o => ['DELIVERED', 'CANCELLED', 'PAYMENT_FAILED'].includes(o.stage)
   const deletable = me.orders.filter(canDelete)
   const allPicked = deletable.length > 0 && deletable.every(o => picked.has(o.orderId))
@@ -400,6 +410,18 @@ function Portal() {
                   {o.amount ? <span className="text-gray-500">Ksh {o.amount}</span> : null}
                 </div>
                 {(o.files || []).length > 0 && <div className="mt-1 text-xs text-gray-500">{o.files.map(f => f.name).join(' · ')}</div>}
+                {/* JK_CANCEL_REFUND_V1: reports late → cancel; the reports go back to the balance. */}
+                {o.cancelRefund?.cancelled && (
+                  <p className="mt-2 text-sm text-amber-700 dark:text-amber-400">✖ Cancelled · Ksh {o.cancelRefund.amount} returned to your balance.</p>
+                )}
+                {o.cancelRefund && !o.cancelRefund.cancelled && o.cancelRefund.canCancel && (
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <span className="text-xs text-gray-500">Taking longer than usual.</span>
+                    <button type="button" className="btn btn-outline text-sm text-red-600" disabled={Boolean(busy)} onClick={() => cancelOrder(o)}>
+                      ✖ Cancel &amp; get {Math.max(1, Math.round(o.cancelRefund.amount / me.price))} report{Math.round(o.cancelRefund.amount / me.price) === 1 ? '' : 's'} back
+                    </button>
+                  </div>
+                )}
                 {/* JK_RESELLER_DOWNLOADS_V1: one clear Download button per report, plus Download all. */}
                 {(o.reports || []).length > 0 && (
                   <div className="mt-3 space-y-2">
