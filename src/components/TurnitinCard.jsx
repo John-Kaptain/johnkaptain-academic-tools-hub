@@ -142,7 +142,7 @@ export default function TurnitinCard({ config, onChoose, supportNotice, hasOrder
                 📤 Choose document
               </span>
               <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
-                PDF, DOC or DOCX · up to {config?.maxFiles || 10} files · 20 MB each
+                PDF, DOC, DOCX, RTF, TXT or PPTX · up to {config?.maxFiles || 10} files · 20 MB each
               </p>
               <input
                 ref={inputRef}

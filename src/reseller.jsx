@@ -184,7 +184,7 @@ function Portal() {
     const next = [...files]
     for (const f of list) {
       const ext = f.name.slice(f.name.lastIndexOf('.')).toLowerCase()
-      if (!['.pdf', '.docx', '.doc'].includes(ext)) { setError(`${f.name}: only PDF, DOC and DOCX files.`); continue }
+      if (!['.pdf', '.docx', '.doc', '.rtf', '.txt'].includes(ext)) { setError(`${f.name}: only PDF, DOC, DOCX, RTF and TXT files (full reports).`); continue }
       if (f.size > 20 * 1024 * 1024) { setError(`${f.name}: larger than 20 MB.`); continue }
       if (next.length >= max) { setError(`Up to ${max} documents per order.`); break }
       if (!next.some(x => x.file.name === f.name && x.file.size === f.size)) next.push({ file: f, filter: 'FILTERED', sel: false })
@@ -314,8 +314,8 @@ function Portal() {
           className="mt-3 cursor-pointer rounded-2xl border-[2.5px] border-dashed border-indigo-500 p-5 text-center"
         >
           <p className="font-bold">📄 Drop documents here, or tap to choose</p>
-          <p className="text-xs text-gray-500 mt-1">PDF, DOC or DOCX · up to {max} per order · full report (AI + Similarity)</p>
-          <input ref={inputRef} type="file" multiple accept=".pdf,.doc,.docx" className="hidden" onChange={e => { addFiles(e.target.files); e.target.value = '' }} />
+          <p className="text-xs text-gray-500 mt-1">PDF, DOC, DOCX, RTF or TXT · up to {max} per order · full report (AI + Similarity)</p>
+          <input ref={inputRef} type="file" multiple accept=".pdf,.doc,.docx,.rtf,.txt" className="hidden" onChange={e => { addFiles(e.target.files); e.target.value = '' }} />
         </div>
         {files.length > 0 && (
           <div className="mt-3">
