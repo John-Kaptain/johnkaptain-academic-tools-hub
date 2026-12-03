@@ -72,6 +72,8 @@ export const reportsApi = {
   cancel: (orderId, token) => call(`/api/web/orders/${orderId}/cancel`, { method: 'POST', token }),
   // JK_CANCEL_REFUND_V1: cancel a paid order whose reports are late; refund to the balance.
   cancelRefund: (orderId, token) => call(`/api/web/orders/${orderId}/cancel-refund`, { method: 'POST', token, json: {} }),
+  // JK_ORIGINALITY_HIGHLIGHTS_V1: a reseller requests AI highlights for one file of an order.
+  resellerHighlights: (orderId, fileId) => call(`/api/web/reseller/orders/${encodeURIComponent(orderId)}/highlights`, { method: 'POST', json: { fileId } }),
   resellerCancel: orderId => call(`/api/web/reseller/orders/${encodeURIComponent(orderId)}/cancel`, { method: 'POST', json: {} }),
   deleteData: (orderId, token) => call(`/api/web/orders/${orderId}/delete`, { method: 'POST', token }),
   message: (orderId, token, text) => call(`/api/web/orders/${orderId}/message`, { method: 'POST', token, json: { text } }),

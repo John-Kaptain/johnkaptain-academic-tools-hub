@@ -216,6 +216,16 @@ function Portal() {
       setWaitingTopup(true)
     } catch (err) { setError(err.message) } finally { setBusy('') }
   }
+  async function getHighlights(o, h) {
+    if (h.price && !window.confirm(`Get AI highlights for ${h.name}? Ksh ${h.price} will be taken from your balance.`)) return
+    setError(''); setNotice('')
+    try {
+      setBusy('Requesting AI highlights…')
+      await reportsApi.resellerHighlights(o.orderId, h.id)
+      setNotice('AI highlights requested. They appear under this order when ready (usually a few minutes).')
+      await load()
+    } catch (err) { setError(err.message) } finally { setBusy('') }
+  }
   async function cancelOrder(o) {
     if (!window.confirm(`Cancel order ${o.orderId}? Ksh ${o.cancelRefund.amount} goes back to your balance, and reports that arrive later won't be sent.`)) return
     setError(''); setNotice('')
@@ -410,6 +420,19 @@ function Portal() {
                   {o.amount ? <span className="text-gray-500">Ksh {o.amount}</span> : null}
                 </div>
                 {(o.files || []).length > 0 && <div className="mt-1 text-xs text-gray-500">{o.files.map(f => f.name).join(' · ')}</div>}
+                {/* JK_ORIGINALITY_HIGHLIGHTS_V1: AI highlights (free unless JK sets a reseller price). */}
+                {(o.highlights || []).filter(h => h.state !== 'DELIVERED').map(h => (
+                  <div key={h.id} className="mt-2 flex flex-wrap items-center gap-2 rounded-lg bg-indigo-50 dark:bg-indigo-950/40 p-2 text-sm">
+                    <span className="w-full sm:w-auto sm:flex-1 min-w-0 [overflow-wrap:anywhere]">✨ AI highlights available for <strong>{h.name}</strong></span>
+                    {h.state === 'AVAILABLE' ? (
+                      <button type="button" className="btn btn-primary text-sm w-full sm:w-auto" disabled={Boolean(busy)} onClick={() => getHighlights(o, h)}>
+                        {h.price ? `Get AI highlights · Ksh ${h.price}` : 'Get AI highlights (free)'}
+                      </button>
+                    ) : (
+                      <span className="text-gray-500">{h.state === 'FAILED' || h.state === 'UNAVAILABLE' ? 'Not available' : 'Preparing… they appear here when ready'}</span>
+                    )}
+                  </div>
+                ))}
                 {/* JK_CANCEL_REFUND_V1: reports late → cancel; the reports go back to the balance. */}
                 {o.cancelRefund?.cancelled && (
                   <p className="mt-2 text-sm text-amber-700 dark:text-amber-400">✖ Cancelled · Ksh {o.cancelRefund.amount} returned to your balance.</p>
