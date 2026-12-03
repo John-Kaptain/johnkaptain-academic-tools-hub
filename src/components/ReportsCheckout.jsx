@@ -339,8 +339,8 @@ export default function ReportsCheckout({ open, presetType, openOrder, ordersFir
     return () => { live = false }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, fileNames])
-  // JK_LONG_ESSAY_PRICE_V1: a document the server found to be over the long-essay limit
-  // (f.long) is charged the long-essay price; everything else keeps its normal price.
+  // JK_LONG_ESSAY_PRICE_V1 / JK_LONG_STANDARD_PRICE_V1: a document the server found to be long
+  // (f.long, over API_MAX_WORDS) pays the standard price; everything else keeps its normal price.
   const longPrice = type => (type === 'SIMILARITY' ? config?.longEssay?.similarityPrice : config?.longEssay?.checkPrice) ?? null
   const priceOf = (type, f) => (f?.long && config?.longEssay ? longPrice(type)
     : type === 'RECHECK' ? recheckable[f?.file?.name]?.price ?? null : services.find(s => s.type === type)?.price ?? null)
@@ -472,10 +472,13 @@ export default function ReportsCheckout({ open, presetType, openOrder, ordersFir
         // JK_LONG_ESSAY_PRICE_V1: a document over the long-essay limit changes the total.
         // JK_AI_OVER_30K_NOTICE_V1: a document over 30,000 words may get no AI report.
         // Either way, stop before any payment and say so; the next tap pays.
-        const newLong = long.some((isLong, i) => isLong && !files[i].long)
+        // JK_LONG_STANDARD_PRICE_V1: a long document pays the standard price, so only a file set to the
+        // discount or the Recheck price changes the total: stop for those (named, no word counts).
+        const next = files.map((f, i) => ({ ...f, long: long[i], noAi: noAi[i] }))
+        const repriced = next.filter((f, i) => f.long && !files[i].long && ['RESALE', 'RECHECK'].includes(f.type))
         const newNoAi = noAi.some((flag, i) => flag && !files[i].noAi && files[i].type !== 'SIMILARITY')
-        if (newLong || newNoAi) {
-          const next = files.map((f, i) => ({ ...f, long: long[i], noAi: noAi[i] }))
+        if (!repriced.length && !newNoAi && next.some((f, i) => f.long !== files[i].long)) setFiles(next)
+        if (repriced.length || newNoAi) {
           setFiles(next)
           const newTotal = next.reduce((sum, f) => sum + (priceOf(f.type, f) || 0), 0)
           const notices = []
@@ -485,10 +488,11 @@ export default function ReportsCheckout({ open, presetType, openOrder, ordersFir
               `${Number(config?.aiMaxWords || 30000).toLocaleString('en-US')} words, and ${names} is over that. ` +
               `If AI is unavailable, only the similarity report may be provided.`)
           }
-          if (newLong) {
-            notices.push(`Documents over ${Number(config?.longEssay?.words || 10000).toLocaleString('en-US')} words are charged the long-document price. ` +
-              `New total: Ksh. ${newTotal}.`)
+          for (const f of repriced) {
+            notices.push(`ℹ️ “${f.file.name}” doesn't qualify for the ${f.type === 'RECHECK' ? 'Recheck price' : 'discount'}, ` +
+              `so the standard price applies (Ksh. ${priceOf(f.type, f)}).`)
           }
+          if (repriced.length) notices.push(`New total: Ksh. ${newTotal}.`)
           setError('')
           setPriceNotice(notices.join('\n\n') + '\n\nTap Pay again to continue.')
           return
