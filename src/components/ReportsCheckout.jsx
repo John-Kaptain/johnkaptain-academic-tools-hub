@@ -125,6 +125,7 @@ function CancelRefundBox({ status, order, onStatus }) {
   const c = status?.cancelRefund
   if (!c || status?.deleted) return null
   if (c.cancelled) {
+    if (status.refundWaiting > 0) return <p className="rounded-xl bg-amber-50 dark:bg-amber-900/30 p-3 text-sm">✖ Order cancelled because the reports were delayed.</p>
     return (
       <p className="rounded-xl bg-amber-50 dark:bg-amber-900/30 p-3 text-sm">
         ✖ Order cancelled. Ksh {c.amount} was added to your balance (👤 My account → 💳 My balance) for your next order.
@@ -152,6 +153,22 @@ function CancelRefundBox({ status, order, onStatus }) {
         {busy ? 'Cancelling…' : `✖ Cancel and get Ksh ${c.amount} back`}
       </button>
       {msg && <p className="text-sm text-red-600 dark:text-red-400">{msg}</p>}
+    </div>
+  )
+}
+
+// JK_PENDING_REFUNDS_V1: a refund for a customer who wasn't signed in waits on the order;
+// signing in adds it to their balance.
+function RefundWaitingBox({ status }) {
+  const n = Number(status?.refundWaiting) || 0
+  if (n <= 0) return null
+  const signedIn = Boolean(currentAccount())
+  return (
+    <div className="rounded-xl border-2 border-amber-400 bg-amber-50 dark:bg-amber-900/30 p-3 text-sm space-y-1">
+      <p className="font-semibold">💳 Ksh {n} is waiting for you.</p>
+      <p>{signedIn
+        ? 'It is being added to your balance (👤 My account → 💳 My balance). Refresh in a moment.'
+        : 'Sign in with your email (top of the page) and it is added to your balance for your next order.'}</p>
     </div>
   )
 }
@@ -889,6 +906,7 @@ export default function ReportsCheckout({ open, presetType, openOrder, ordersFir
               <NotifyButton label="🔔 Notify me when my reports are ready" />
             )}
             <CancelRefundBox status={status} order={order} onStatus={setStatus} />
+            <RefundWaitingBox status={status} />
 
             {status.paymentMethod === 'BINANCE_USDT' && status.binance && stage === 'PAYMENT' && (
               <div className="rounded-xl border-2 border-yellow-400 p-3 space-y-3">
