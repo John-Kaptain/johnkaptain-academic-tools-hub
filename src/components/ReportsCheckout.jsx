@@ -191,9 +191,9 @@ function SignInNudge({ status }) {
   if (Number(status.refundWaiting) > 0) return null
   return (
     <div className="rounded-xl border border-blue-200 bg-blue-50 dark:border-blue-800 dark:bg-blue-900/30 p-3 text-sm space-y-2">
-      <p className="font-semibold">👤 Sign in to keep this order safe</p>
+      <p className="font-semibold">👤 Sign in to get more from your orders</p>
       <ul className="list-disc pl-5 space-y-1">
-        <li>See your reports on any phone, even if this browser is cleared</li>
+        <li>See your reports on any phone or computer, even if this browser is cleared</li>
         <li>Cheaper 🔁 Recheck price within 24 hours</li>
         <li>Get your money back as balance if reports are late</li>
         <li>Pay your next order in one tap from your balance</li>
