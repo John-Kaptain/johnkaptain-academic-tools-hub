@@ -59,6 +59,12 @@ export default function App() {
   const [shopInitial, setShopInitial] = useState(null)
   const [accountOpen, setAccountOpen] = useState(false)
   const [supportOpen, setSupportOpen] = useState(false)
+  // JK_SIGNIN_NUDGE_V1: "Sign in with email" on an order card opens the account window.
+  useEffect(() => {
+    const open = () => setAccountOpen(true)
+    window.addEventListener('jk-open-account', open)
+    return () => window.removeEventListener('jk-open-account', open)
+  }, [])
   const [supportUnread, setSupportUnread] = useState(false)
   // JK_GENERAL_SUPPORT_V1: a dot on "Contact support" when JK Support has replied.
   const checkGeneralSupport = () =>
