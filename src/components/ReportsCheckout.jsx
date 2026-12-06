@@ -366,6 +366,9 @@ export default function ReportsCheckout({ open, presetType, openOrder, ordersFir
   }, [config])
   // The card button the customer clicked decides the first choice.
   const defaultType = services.find(s => s.type === presetType)?.type || services[0]?.type || ''
+  // JK_PPTX_CHOICE_V1: a PowerPoint gets a Similarity report only: at the Similarity price, or at
+  // the full check price (the discount during a public discount) when Similarity Only is off.
+  const pptxType = ['SIMILARITY', 'CHECK', 'RESALE'].find(t => services.some(s => s.type === t && !s.needsCode)) || ''
   // JK_CUSTOMER_WALLET_V1: a signed-in customer's prepaid balance (pays Turnitin orders in one tap).
   const [wallet, setWallet] = useState(null)
   useEffect(() => {
@@ -387,7 +390,7 @@ export default function ReportsCheckout({ open, presetType, openOrder, ordersFir
         for (const x of r.files || []) if (x.recheck) map[x.name] = x.recheck
         setRecheckable(map)
         // Pick the cheaper recheck for qualifying files still on the full check.
-        setFiles(list => list.map(f => (map[f.file.name] && f.type === 'CHECK' ? { ...f, type: 'RECHECK' } : f)))
+        setFiles(list => list.map(f => (map[f.file.name] && f.type === 'CHECK' && !isPptx(f.file.name) ? { ...f, type: 'RECHECK' } : f)))
       })
       .catch(() => {})
     return () => { live = false }
@@ -422,12 +425,13 @@ export default function ReportsCheckout({ open, presetType, openOrder, ordersFir
       }
       if (next.some(f => f.file.name === file.name && f.file.size === file.size)) continue
       // JK_PPTX_SIMILARITY_ONLY_V1: PowerPoint files get a Similarity report only (like Turnitin).
+      // JK_PPTX_CHOICE_V1: the customer chooses: check Similarity only, or convert to PDF.
       if (isPptx(file.name)) {
-        if (!services.some(sv => sv.type === 'SIMILARITY')) {
-          setError(`${file.name}: PowerPoint files can only get a Similarity report, which isn't available right now. Please send it as a PDF or DOCX.`)
+        if (!pptxType) {
+          setError(`${file.name}: PowerPoint files can't be checked right now. Please send it as a PDF or DOCX.`)
           continue
         }
-        next.push({ file, type: 'SIMILARITY', filter: 'FILTERED' })
+        next.push({ file, type: pptxType, filter: 'FILTERED', pptxAsk: true })
         continue
       }
       next.push({ file, type: defaultType, filter: 'FILTERED' })
@@ -501,6 +505,7 @@ export default function ReportsCheckout({ open, presetType, openOrder, ordersFir
     setError('')
     setPriceNotice('')
     if (!files.length) return setError('Add at least one document.')
+    if (files.some(f => f.pptxAsk)) return setError('Choose what to do with your PowerPoint file first.')
     if (method === 'mpesa' && !phone.trim()) return setError('Enter your M-Pesa number, or tap “Paying from outside Kenya”.')
     try {
       // JK_DISCOUNT_SWITCH_V1: the timed discount may have started or ended since the prices
@@ -777,6 +782,23 @@ export default function ReportsCheckout({ open, presetType, openOrder, ordersFir
                     Remove
                   </button>
                 </div>
+                {f.pptxAsk ? (
+                  <div className="mt-2 rounded-xl border border-amber-300 bg-amber-50 dark:border-amber-700 dark:bg-amber-900/30 p-3 text-sm space-y-2">
+                    <p>ℹ️ <strong>PowerPoint files get a Similarity report only.</strong> Turnitin gives no AI writing report for slides.</p>
+                    <p>For both reports, save the slides as a PDF (PowerPoint: File → Save As → PDF) and add that instead.
+                      The AI report needs enough full sentences (about 300 words), so slides with short bullet points may still get no AI score.</p>
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      <button type="button" className="btn btn-primary"
+                        onClick={() => { setFiles(files.map((x, k) => (k === i ? { ...x, pptxAsk: false } : x))); setOrder(null) }}>
+                        📊 Check Similarity only{services.find(s => s.type === pptxType)?.price != null ? ` — Ksh. ${services.find(s => s.type === pptxType).price}` : ''}
+                      </button>
+                      <button type="button" className="btn btn-outline"
+                        onClick={() => { setFiles(files.filter((_, k) => k !== i)); setOrder(null) }}>
+                        📄 I'll convert it to PDF
+                      </button>
+                    </div>
+                  </div>
+                ) : (
                 <div className="mt-2 grid gap-2 sm:grid-cols-2">
                   <select
                     className={inputClass}
@@ -786,9 +808,9 @@ export default function ReportsCheckout({ open, presetType, openOrder, ordersFir
                     {recheckable[f.file.name] && !isPptx(f.file.name) && (
                       <option value="RECHECK">🔁 Recheck (AI + Similarity) — Ksh. {recheckable[f.file.name].price}</option>
                     )}
-                    {services.filter(s => !isPptx(f.file.name) || s.type === 'SIMILARITY').map(s => (
+                    {services.filter(s => !isPptx(f.file.name) || s.type === pptxType).map(s => (
                       <option key={s.type} value={s.type}>
-                        {s.label}
+                        {isPptx(f.file.name) ? 'Similarity report only' : s.label}
                         {(f.long && config?.longEssay ? longPrice(s.type) : s.price) != null ? ` — Ksh. ${f.long && config?.longEssay ? longPrice(s.type) : s.price}` : ''}
                       </option>
                     ))}
@@ -805,9 +827,10 @@ export default function ReportsCheckout({ open, presetType, openOrder, ordersFir
                     </select>
                   )}
                 </div>
-                {isPptx(f.file.name) && (
+                )}
+                {isPptx(f.file.name) && !f.pptxAsk && (
                   <p className="mt-1 text-xs text-gray-600 dark:text-gray-300">
-                    ℹ️ PowerPoint files get a Similarity report only (Turnitin gives no AI writing report for slides). For an AI report too, send it as a PDF or DOCX.
+                    ℹ️ PowerPoint: Similarity report only (no AI writing report for slides). For both reports, send it as a PDF.
                   </p>
                 )}
               </div>
@@ -852,7 +875,7 @@ export default function ReportsCheckout({ open, presetType, openOrder, ordersFir
                     return (
                       <div>
                         <button type="button" className="btn w-full flex flex-col items-center !py-3 bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-60"
-                          disabled={!files.length || Boolean(busy) || !enough} onClick={e => pay(e, 'wallet')}>
+                          disabled={!files.length || files.some(f => f.pptxAsk) || Boolean(busy) || !enough} onClick={e => pay(e, 'wallet')}>
                           <span>💳 Pay with balance{files.length && priceKnown ? ` — Ksh ${total}` : ''}</span>
                           <span className="text-xs font-normal opacity-90">Your balance: Ksh {wallet.balance}</span>
                         </button>
@@ -872,7 +895,7 @@ export default function ReportsCheckout({ open, presetType, openOrder, ordersFir
                       onClick={abroad ? () => setAbroad(false) : undefined}
                       aria-pressed={!abroad}
                       className={`btn ${abroad ? 'btn-outline' : 'btn-primary'} flex flex-col items-center !py-3`}
-                      disabled={!files.length || Boolean(busy)}
+                      disabled={!files.length || files.some(f => f.pptxAsk) || Boolean(busy)}
                     >
                       <span>🇰🇪 Pay with M-Pesa</span>
                       {files.length && priceKnown ? <span className="text-xs font-normal opacity-90">Ksh {total}</span> : null}
@@ -881,7 +904,7 @@ export default function ReportsCheckout({ open, presetType, openOrder, ordersFir
                       <button
                         type="button"
                         className={`btn ${abroad ? 'btn-primary' : 'btn-outline'} flex flex-col items-center !py-3`}
-                        disabled={!files.length || Boolean(busy)}
+                        disabled={!files.length || files.some(f => f.pptxAsk) || Boolean(busy)}
                         onClick={() => setAbroad(v => !v)}
                         aria-expanded={abroad}
                       >
@@ -895,7 +918,7 @@ export default function ReportsCheckout({ open, presetType, openOrder, ordersFir
                       <div className="text-sm font-semibold">How will you pay?</div>
                       {intlOn && (
                         <button type="button" className="btn btn-outline w-full flex flex-col items-start !py-3 text-left"
-                          disabled={!files.length || Boolean(busy)} onClick={e => pay(e, 'intl')}>
+                          disabled={!files.length || files.some(f => f.pptxAsk) || Boolean(busy)} onClick={e => pay(e, 'intl')}>
                           <span>📱 Send to M-Pesa from abroad{files.length && priceKnown ? ` — Ksh ${total}` : ''}</span>
                           <span className="text-xs font-normal text-gray-500">Wise, WorldRemit, Remitly, Vodacom M-Pesa TZ, Airtel Money…</span>
                         </button>
@@ -904,7 +927,7 @@ export default function ReportsCheckout({ open, presetType, openOrder, ordersFir
                         <button
                           type="button"
                           className="btn w-full flex flex-col items-start !py-3 text-left bg-yellow-400 text-black hover:bg-yellow-300 disabled:opacity-50"
-                          disabled={!files.length || Boolean(busy) || binanceBlocked}
+                          disabled={!files.length || files.some(f => f.pptxAsk) || Boolean(busy) || binanceBlocked}
                           onClick={e => pay(e, 'binance')}
                           title={binanceBlocked ? 'Not available with a reseller code' : 'Binance Pay (USDT)'}
                         >
