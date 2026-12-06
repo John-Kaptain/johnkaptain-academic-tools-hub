@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { account, currentAccount } from '../account.js'
 import { reportsApi, rememberOrder, savedOrders, forgetOrder, markSeen } from '../reportsApi.js'
 import NotifyButton from './NotifyButton.jsx'
+import InstallAppButton from './InstallAppButton.jsx'
 
 import TurnitinMessages from './TurnitinMessages.jsx'
 
@@ -169,6 +170,42 @@ function RefundWaitingBox({ status }) {
       <p>{signedIn
         ? 'It is being added to your balance (👤 My account → 💳 My balance). Refresh in a moment.'
         : 'Sign in with your email (top of the page) and it is added to your balance for your next order.'}</p>
+    </div>
+  )
+}
+
+// JK_SIGNIN_NUDGE_V1: on a paid order's card, customers who aren't signed in see why signing in
+// (and the app) helps. Hidden once signed in; the app part hides once the app is installed.
+// Not shown while the cancel or waiting-refund boxes already ask them to sign in.
+function SignInNudge({ status }) {
+  const [signedIn, setSignedIn] = useState(() => Boolean(currentAccount()))
+  useEffect(() => {
+    const sync = () => setSignedIn(Boolean(currentAccount()))
+    window.addEventListener('jk-account-changed', sync)
+    return () => window.removeEventListener('jk-account-changed', sync)
+  }, [])
+  if (signedIn || !status || status.deleted) return null
+  if (!['PAID', 'PROCESSING', 'PARTLY_DELIVERED', 'DELIVERED'].includes(status.stage)) return null
+  const c = status.cancelRefund
+  if (c && !c.cancelled && c.canCancel) return null
+  if (Number(status.refundWaiting) > 0) return null
+  return (
+    <div className="rounded-xl border border-blue-200 bg-blue-50 dark:border-blue-800 dark:bg-blue-900/30 p-3 text-sm space-y-2">
+      <p className="font-semibold">👤 Sign in to get more from your orders</p>
+      <ul className="list-disc pl-5 space-y-1">
+        <li>See your reports on any phone or computer, even if this browser is cleared</li>
+        <li>Cheaper 🔁 Recheck price within 24 hours</li>
+        <li>Get your money back as balance if reports are late</li>
+        <li>Pay your next order in one tap from your balance</li>
+      </ul>
+      <button type="button" className="btn btn-primary w-full" onClick={() => window.dispatchEvent(new Event('jk-open-account'))}>
+        Sign in with email
+      </button>
+      <InstallAppButton
+        wrapperClassName="border-t border-blue-200 dark:border-blue-800 pt-2 space-y-2"
+        before={<p>📲 <strong>Get the app:</strong> opens straight to your orders and notifies you when reports are ready.</p>}
+        className="btn btn-outline w-full"
+      />
     </div>
   )
 }
@@ -907,6 +944,7 @@ export default function ReportsCheckout({ open, presetType, openOrder, ordersFir
             )}
             <CancelRefundBox status={status} order={order} onStatus={setStatus} />
             <RefundWaitingBox status={status} />
+            <SignInNudge status={status} />
 
             {status.paymentMethod === 'BINANCE_USDT' && status.binance && stage === 'PAYMENT' && (
               <div className="rounded-xl border-2 border-yellow-400 p-3 space-y-3">

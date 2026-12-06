@@ -29,7 +29,8 @@ const isOpera = () => /OPR\/|OPX\//.test(ua())
 
 // JK_RESELLER_APP_V1: the reseller page is a separate app, remembered under its own key.
 export default function InstallAppButton({ className = '', label = '📲 Install app', appName = 'JK Tools Hub', installedKey = DEFAULT_KEY,
-  note = 'The app opens straight to your orders and can notify you when your reports are ready.' }) {
+  note = 'The app opens straight to your orders and can notify you when your reports are ready.',
+  before = null, wrapperClassName = '' }) {
   const remembered = () => { try { return localStorage.getItem(installedKey) === '1' } catch { return false } }
   const remember = () => { try { localStorage.setItem(installedKey, '1') } catch { /* ignore */ } }
   const [prompt, setPrompt] = useState(() => earlyPrompt)
@@ -116,7 +117,10 @@ export default function InstallAppButton({ className = '', label = '📲 Install
 
   return (
     <>
-      {!hidden && <button type="button" onClick={onClick} className={className}>{label}</button>}
+      {/* JK_SIGNIN_NUDGE_V1: `before` (e.g. a short line about the app) shows only while the button does. */}
+      {!hidden && (before || wrapperClassName
+        ? <div className={wrapperClassName}>{before}<button type="button" onClick={onClick} className={className}>{label}</button></div>
+        : <button type="button" onClick={onClick} className={className}>{label}</button>)}
       {help && (
         <div
           role="dialog"
