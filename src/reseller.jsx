@@ -184,10 +184,11 @@ function Portal() {
     const next = [...files]
     for (const f of list) {
       const ext = f.name.slice(f.name.lastIndexOf('.')).toLowerCase()
-      if (!['.pdf', '.docx', '.doc', '.rtf', '.txt'].includes(ext)) { setError(`${f.name}: only PDF, DOC, DOCX, RTF and TXT files (full reports).`); continue }
+      if (!['.pdf', '.docx', '.doc', '.rtf', '.txt', '.pptx'].includes(ext)) { setError(`${f.name}: only PDF, DOC, DOCX, RTF, TXT and PPTX files.`); continue }
       if (f.size > 20 * 1024 * 1024) { setError(`${f.name}: larger than 20 MB.`); continue }
       if (next.length >= max) { setError(`Up to ${max} documents per order.`); break }
-      if (!next.some(x => x.file.name === f.name && x.file.size === f.size)) next.push({ file: f, filter: 'FILTERED', sel: false })
+      // JK_PPTX_CHOICE_V1: a PowerPoint waits for the reseller's choice (Similarity only, one report, or convert).
+      if (!next.some(x => x.file.name === f.name && x.file.size === f.size)) next.push({ file: f, filter: 'FILTERED', sel: false, pptxAsk: ext === '.pptx' })
     }
     setFiles(next)
   }
@@ -201,7 +202,8 @@ function Portal() {
         await reportsApi.upload(created.orderId, created.token, files[i].file)
       }
       setBusy('Submitting…')
-      await reportsApi.resellerCheckout(created.orderId, created.token, me.similarityFilterChoice ? files.map(f => f.filter) : null)
+      await reportsApi.resellerCheckout(created.orderId, created.token, me.similarityFilterChoice ? files.map(f => f.filter) : null,
+        files.some(f => /\.pptx$/i.test(f.file.name)))
       setFiles([])
       setNotice(`Order submitted: ${files.length} report${files.length > 1 ? 's' : ''}, Ksh ${total} taken from your balance. Reports appear below when ready.`)
       await load()
@@ -324,8 +326,8 @@ function Portal() {
           className="mt-3 cursor-pointer rounded-2xl border-[2.5px] border-dashed border-indigo-500 p-5 text-center"
         >
           <p className="font-bold">📄 Drop documents here, or tap to choose</p>
-          <p className="text-xs text-gray-500 mt-1">PDF, DOC, DOCX, RTF or TXT · up to {max} per order · full report (AI + Similarity)</p>
-          <input ref={inputRef} type="file" multiple accept=".pdf,.doc,.docx,.rtf,.txt" className="hidden" onChange={e => { addFiles(e.target.files); e.target.value = '' }} />
+          <p className="text-xs text-gray-500 mt-1">PDF, DOC, DOCX, RTF or TXT · up to {max} per order · full report (AI + Similarity). PPTX: Similarity only.</p>
+          <input ref={inputRef} type="file" multiple accept=".pdf,.doc,.docx,.rtf,.txt,.pptx" className="hidden" onChange={e => { addFiles(e.target.files); e.target.value = '' }} />
         </div>
         {files.length > 0 && (
           <div className="mt-3">
@@ -355,6 +357,20 @@ function Portal() {
                     onChange={() => setFiles(files.map((x, k) => (k === i ? { ...x, sel: !x.sel } : x)))} />
                   <span className="flex-1 min-w-0 break-all">{i + 1}. {f.file.name}</span>
                   <button className="text-red-600 underline sm:order-last" onClick={() => setFiles(files.filter((_, k) => k !== i))}>Remove</button>
+                  {/\.pptx$/i.test(f.file.name) && (f.pptxAsk ? (
+                    <div className="w-full rounded-lg border border-amber-300 bg-amber-50 dark:border-amber-700 dark:bg-amber-900/30 p-2 space-y-2">
+                      <p>ℹ️ <strong>PowerPoint: Similarity report only</strong> (Turnitin gives no AI report for slides), and it uses <strong>1 full report</strong> from your balance.
+                        For both reports, save it as a PDF (File → Save As → PDF) and add that instead. The AI report needs enough full sentences (about 300 words).</p>
+                      <div className="grid gap-2 sm:grid-cols-2">
+                        <button type="button" className="btn btn-primary !py-1.5" onClick={() => setFiles(files.map((x, k) => (k === i ? { ...x, pptxAsk: false } : x)))}>
+                          📊 Check Similarity only (1 report)
+                        </button>
+                        <button type="button" className="btn btn-outline !py-1.5" onClick={() => setFiles(files.filter((_, k) => k !== i))}>📄 I'll convert it to PDF</button>
+                      </div>
+                    </div>
+                  ) : (
+                    <span className="w-full text-xs text-gray-600 dark:text-gray-300">ℹ️ PowerPoint: Similarity report only (1 report).</span>
+                  ))}
                   {me.similarityFilterChoice && (
                     <select className="w-full sm:w-auto rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-slate-900 px-2 py-1" value={f.filter}
                       title="Similarity filtering" aria-label={`Similarity filtering for ${f.file.name}`}
@@ -378,7 +394,8 @@ function Portal() {
                 </button>
               </p>
             )}
-            <button className="btn btn-primary mt-2 w-full" disabled={Boolean(busy) || short} onClick={submit}>Submit {files.length} document{files.length > 1 ? 's' : ''}</button>
+            {files.some(f => f.pptxAsk) && <p className="text-sm text-amber-700 dark:text-amber-400">Choose what to do with your PowerPoint file above.</p>}
+            <button className="btn btn-primary mt-2 w-full" disabled={Boolean(busy) || short || files.some(f => f.pptxAsk)} onClick={submit}>Submit {files.length} document{files.length > 1 ? 's' : ''}</button>
           </div>
         )}
       </div>

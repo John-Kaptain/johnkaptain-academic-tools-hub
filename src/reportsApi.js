@@ -53,7 +53,9 @@ export const reportsApi = {
   wallet: () => call('/api/web/wallet'),
   walletTopup: (amount, phone, productId) => call('/api/web/wallet/topup', { method: 'POST', json: { amount, phone, ...(productId ? { productId } : {}) } }),
   walletCheckout: (orderId, token, payload) => call(`/api/web/orders/${orderId}/wallet-checkout`, { method: 'POST', token, json: payload }),
-  resellerCheckout: (orderId, token, filters) => call(`/api/web/orders/${orderId}/reseller-checkout`, { method: 'POST', token, json: filters ? { filters } : {} }),
+  // JK_PPTX_CHOICE_V1: acceptSimilarityOnly = the reseller accepted a Similarity report only for PowerPoint files.
+  resellerCheckout: (orderId, token, filters, acceptSimilarityOnly = false) => call(`/api/web/orders/${orderId}/reseller-checkout`, { method: 'POST', token,
+    json: { ...(filters ? { filters } : {}), ...(acceptSimilarityOnly ? { acceptSimilarityOnly: true } : {}) } }),
   // JK_RESELLER_FILES_V1: delete several delivered orders (documents and reports) at once.
   resellerDelete: orderIds => call('/api/web/reseller/orders/delete', { method: 'POST', json: { orderIds } }),
   config: () => call('/api/web/config'),
