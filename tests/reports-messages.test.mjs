@@ -23,5 +23,35 @@ try {
   const empty = renderToStaticMarkup(React.createElement(Messages, { orderId: 'ORDER_B' }))
   assert.ok(empty.includes('No support messages for this order yet.'))
   assert.ok(!empty.includes('CHAT_7_TEST'), 'another order gets its own empty conversation')
+
+  const { RecentOrderHighlights } = await server.ssrLoadModule('/src/components/ReportsCheckout.jsx')
+  const openOrder = () => {}
+  const available = renderToStaticMarkup(React.createElement(RecentOrderHighlights, {
+    order: { orderId: 'ORDER_HL', token: 'token' },
+    status: { highlights: [{ id: '1234567890', name: 'Essay.docx', price: 50, state: 'AVAILABLE' }] },
+    onOpen: openOrder,
+  }))
+  assert.ok(available.includes('AI HIGHLIGHTS'), 'recent order card exposes available ZYF highlights')
+  assert.ok(available.includes('Ksh 50'), 'the card shows the correct highlights price')
+  assert.ok(available.includes('Open order'), 'the card opens the existing order flow')
+  const failed = renderToStaticMarkup(React.createElement(RecentOrderHighlights, {
+    order: { orderId: 'ORDER_HL', token: 'token' },
+    status: { highlights: [{ id: '1234567890', name: 'Essay.docx', price: 50, state: 'FAILED' }] },
+    onOpen: openOrder,
+  }))
+  assert.ok(failed.includes('AI HIGHLIGHTS'), 'failed requests can be retried from the order card')
+  const pending = renderToStaticMarkup(React.createElement(RecentOrderHighlights, {
+    order: { orderId: 'ORDER_HL', token: 'token' },
+    status: { highlights: [{ id: '1234567890', name: 'Essay.docx', price: 50, state: 'WAITING_PAYMENT' }] },
+    onOpen: openOrder,
+  }))
+  assert.equal(pending, '', 'pending highlights do not offer a duplicate purchase button')
+  const deleted = renderToStaticMarkup(React.createElement(RecentOrderHighlights, {
+    order: { orderId: 'ORDER_HL', token: 'token' },
+    status: { deleted: true, highlights: [{ id: '1234567890', name: 'Essay.docx', price: 50, state: 'AVAILABLE' }] },
+    onOpen: openOrder,
+  }))
+  assert.equal(deleted, '', 'deleted orders never expose an AI highlights purchase')
+
   console.log('PASS: Turnitin chat separates updates, limits the initial history, preserves chronology and isolates orders')
 } finally { await server.close() }

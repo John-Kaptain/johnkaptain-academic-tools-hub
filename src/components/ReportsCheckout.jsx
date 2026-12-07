@@ -227,6 +227,27 @@ const GLANCE = {
   DELIVERED: ['✅ Reports ready', 'text-emerald-700 dark:text-emerald-400'],
   CANCELLED: ['Cancelled', 'text-gray-500'],
 }
+export function RecentOrderHighlights({ order, status, onOpen }) {
+  if (!status || status.deleted || !Array.isArray(status.highlights)) return null
+  const offers = status.highlights.filter(h => ['AVAILABLE', 'FAILED'].includes(h.state))
+  if (!offers.length) return null
+  return (
+    <div className="mt-2 space-y-2" aria-label="AI highlights">
+      {offers.map(h => (
+        <button
+          key={h.id}
+          type="button"
+          className="btn btn-primary w-full text-sm"
+          onClick={() => onOpen(order)}
+          aria-label={`Get AI highlights for ${h.name}`}
+        >
+          ✨ AI HIGHLIGHTS · {h.price > 0 ? `Ksh ${h.price}` : 'Free'} · Open order
+        </button>
+      ))}
+    </div>
+  )
+}
+
 function RecentOrders({ recent, onOpen, onForget }) {
   const [info, setInfo] = useState({})
   const [busyAll, setBusyAll] = useState('')
@@ -289,6 +310,7 @@ function RecentOrders({ recent, onOpen, onForget }) {
                   ))}
                 </div>
               )}
+              <RecentOrderHighlights order={o} status={st} onOpen={onOpen} />
               <div className="mt-2 flex items-center justify-between">
                 <button className="text-sm font-semibold text-blue-700 dark:text-blue-400" onClick={() => onOpen(o)}>
                   Open order ›
