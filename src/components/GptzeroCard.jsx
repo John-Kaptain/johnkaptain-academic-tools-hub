@@ -1,15 +1,17 @@
 import React, { useRef, useState } from 'react'
 
 // JK_GPTZERO_V1: GPTZero AI reports. The price comes live from the hub
-// (GPTZERO_PRICE_KES); the card is hidden when GPTZero is switched off.
+// (GPTZERO_PRICE_KES). When GPTZero is switched off (price 0 or no key) the card stays,
+// marked "temporarily unavailable", with no upload box.
 export const GPTZERO_IMAGE = 'https://gptzero.me/opengraph-image.png'
 
 export default function GptzeroCard({ config, onChoose, hasOrders, onOpenOrders }) {
   const service = config?.gptzero
   const [dragging, setDragging] = useState(false)
   const inputRef = useRef(null)
-  if (!service) return null
-  const unavailable = !config.enabled || !config.open
+  const loading = !config
+  const closed = Boolean(config && (!config.enabled || !config.open))
+  const unavailable = !loading && !closed && !service
 
   function start(fileList) {
     const files = Array.from(fileList || [])
@@ -34,11 +36,19 @@ export default function GptzeroCard({ config, onChoose, hasOrders, onOpenOrders 
           Check your document with GPTZero: AI, mixed and human percentages, GPTZero's verdict and the sentences it
           highlights as AI, shown right here. AI report only (no similarity).
         </p>
-        <p className="mt-2 text-lg font-bold text-gray-900 dark:text-white">Ksh. {service.price} <span className="text-sm font-normal text-gray-600 dark:text-gray-300">per document</span></p>
+        {service && (
+          <p className="mt-2 text-lg font-bold text-gray-900 dark:text-white">Ksh. {service.price} <span className="text-sm font-normal text-gray-600 dark:text-gray-300">per document</span></p>
+        )}
 
-        {unavailable ? (
+        {loading ? (
+          <p className="mt-4 text-sm text-gray-500 dark:text-gray-400">Loading…</p>
+        ) : closed ? (
           <p className="mt-4 rounded-xl bg-amber-100 dark:bg-amber-900/40 p-3 text-sm">
             {config.closedMessage || 'Website orders are temporarily unavailable.'}
+          </p>
+        ) : unavailable ? (
+          <p className="mt-4 rounded-xl bg-amber-100 dark:bg-amber-900/40 p-3 text-sm font-semibold text-amber-900 dark:text-amber-200" role="status">
+            ⏸️ GPTZero AI Reports are temporarily unavailable. Please check back later.
           </p>
         ) : (
           <>
