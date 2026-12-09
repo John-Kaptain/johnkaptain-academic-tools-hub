@@ -46,18 +46,19 @@ const HIGHLIGHT_TEXT = {
 
 // Paid AI highlights (AI score below 20%): one row per document, with the
 // price on the button. No chat messages.
-function HighlightsOffer({ order, items, defaultPhone, onStatus }) {
+function HighlightsOffer({ order, items, defaultPhone, onStatus, wallet, onWallet }) {
   const [openId, setOpenId] = useState(null)
   const [phone, setPhone] = useState(defaultPhone || '')
   const [error, setError] = useState('')
   const [sending, setSending] = useState(false)
-  async function buy(id) {
+  async function buy(id, payWith) {
     setError('')
     setSending(true)
     try {
-      const res = await reportsApi.highlights(order.orderId, order.token, id, phone)
+      const res = await reportsApi.highlights(order.orderId, order.token, id, phone, payWith)
       onStatus(res.status)
       setOpenId(null)
+      if (payWith === 'balance') reportsApi.wallet().then(onWallet).catch(() => {})
     } catch (err) {
       setError(err.message)
     } finally {
@@ -80,6 +81,20 @@ function HighlightsOffer({ order, items, defaultPhone, onStatus }) {
           )}
           {h.state === 'FAILED' && openId !== h.id && (
             <p className="mt-1 text-xs text-gray-500">The last payment was not completed. You can try again.</p>
+          )}
+          {/* JK_WALLET_HIGHLIGHTS_V1: signed-in customers can pay from their balance. */}
+          {openId === h.id && wallet?.enabled && (
+            <div className="mt-2">
+              <button className="btn btn-primary w-full flex flex-col items-center"
+                disabled={sending || wallet.balance < h.price} onClick={() => buy(h.id, 'balance')}>
+                <span>{sending ? 'Sending…' : `💳 Pay with balance — Ksh ${h.price}`}</span>
+                <span className="text-xs font-normal opacity-90">Your balance: Ksh {wallet.balance}</span>
+              </button>
+              {wallet.balance < h.price && (
+                <p className="mt-1 text-xs text-gray-500">Not enough balance. Top up in 👤 My account, or pay with M-Pesa below.</p>
+              )}
+              <p className="mt-2 text-xs text-gray-500">Or pay with M-Pesa:</p>
+            </div>
           )}
           {openId === h.id && (
             <div className="mt-2 flex flex-wrap gap-2">
@@ -1165,7 +1180,7 @@ export default function ReportsCheckout({ open, presetType, openOrder, ordersFir
             )}
 
             {status.highlights?.length > 0 && !status.deleted && (
-              <HighlightsOffer order={order} items={status.highlights} defaultPhone={phone} onStatus={setStatus} />
+              <HighlightsOffer order={order} items={status.highlights} defaultPhone={phone} onStatus={setStatus} wallet={wallet} onWallet={setWallet} />
             )}
 
             {stage === 'DELIVERED' && !status.deleted && (
