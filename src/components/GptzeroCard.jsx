@@ -39,6 +39,12 @@ export default function GptzeroCard({ config, onChoose, hasOrders, onOpenOrders 
         {service && (
           <p className="mt-2 text-lg font-bold text-gray-900 dark:text-white">Ksh. {service.price} <span className="text-sm font-normal text-gray-600 dark:text-gray-300">per document</span></p>
         )}
+        {/* JK_GPTZERO_WORD_LIMIT_V1: GPTZERO_MAX_WORDS on the hub. */}
+        {service?.maxWords && (
+          <p className="mt-1 text-sm font-semibold text-amber-800 dark:text-amber-300">
+            📏 We check documents of up to {service.maxWords.toLocaleString('en-US')} words. Longer papers can't be checked.
+          </p>
+        )}
 
         {loading ? (
           <p className="mt-4 text-sm text-gray-500 dark:text-gray-400">Loading…</p>
@@ -78,6 +84,7 @@ export default function GptzeroCard({ config, onChoose, hasOrders, onOpenOrders 
               </span>
               <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
                 PDF, DOC, DOCX, RTF or TXT · up to {config.maxFiles || 10} files · 20 MB each
+                {service.maxWords ? ` · up to ${service.maxWords.toLocaleString('en-US')} words each` : ''}
               </p>
               <input
                 ref={inputRef}
