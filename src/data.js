@@ -123,6 +123,14 @@ export const CATEGORIES = [
           'Upload your file and receive both AI and plagiarism reports in minimal time, right here on the website. Sign in to get the cheaper Recheck price when you check the same file again within 24 hours.',
       },
       {
+        // JK_GPTZERO_V1: shown as the GPTZero card (price live from the hub; hidden when switched off).
+        id: 'gptzero-reports',
+        name: 'GPTZero AI Reports',
+        image: 'https://gptzero.me/opengraph-image.png',
+        description:
+          'GPTZero AI detection: AI, mixed and human percentages and the sentences highlighted as AI, shown right on the website.',
+      },
+      {
         id: 'quillbot-premium',
         name: 'Quillbot Premium',
         price: 200,
