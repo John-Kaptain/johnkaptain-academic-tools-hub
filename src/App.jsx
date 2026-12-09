@@ -4,6 +4,7 @@ import Card from './components/Card.jsx'
 import Modal from './components/Modal.jsx'
 import ReportsCheckout from './components/ReportsCheckout.jsx'
 import TurnitinCard from './components/TurnitinCard.jsx'
+import GptzeroCard from './components/GptzeroCard.jsx'
 import { reportsApi, savedOrders, lastSeen } from './reportsApi.js'
 import Footer from './components/Footer.jsx'
 import ShopOrders from './components/ShopOrders.jsx'
@@ -16,6 +17,7 @@ import { CATEGORIES as ALL_CATEGORIES } from './data.js'
 // The Turnitin reports section leads the page.
 const REPORTS_SECTION = 'turnitin-detection'
 const REPORTS_ITEM = 'turnitin-reports'
+const GPTZERO_ITEM = 'gptzero-reports' // JK_GPTZERO_V1
 const CATEGORIES = [
   ...ALL_CATEGORIES.filter(c => c.id === REPORTS_SECTION),
   ...ALL_CATEGORIES.filter(c => c.id !== REPORTS_SECTION),
@@ -248,6 +250,14 @@ export default function App() {
                     supportNotice={supportNotice}
                     hasOrders={hasOrders}
                     onOpenOrder={o => openReports(null, o, !o)}
+                  />
+                ) : item.id === GPTZERO_ITEM ? (
+                  <GptzeroCard
+                    key={item.id}
+                    config={reportsConfig}
+                    onChoose={openReports}
+                    hasOrders={hasOrders}
+                    onOpenOrders={() => openReports('GPTZERO', null, true)}
                   />
                 ) : (
                   <Card key={item.id} item={item} onOpen={setModalItem} />

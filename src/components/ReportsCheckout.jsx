@@ -120,6 +120,57 @@ function HighlightsOffer({ order, items, defaultPhone, onStatus, wallet, onWalle
 }
 
 // Save several reports one after another (phones allow it when the downloads are spaced out).
+// JK_GPTZERO_V1: GPTZero results, one card per document (no report file to download).
+const GZ_CLASS = { ai: 'AI generated', mixed: 'Mixed (AI + human)', human: 'Human written' }
+function GptzeroResults({ items }) {
+  return (
+    <div className="space-y-3" aria-label="GPTZero AI results">
+      <div className="font-semibold">Your GPTZero AI results</div>
+      {items.map((r, i) => (
+        <div key={r.key || i} className="rounded-xl border border-gray-200 dark:border-gray-700 p-3 space-y-2">
+          <div className="text-sm font-medium break-all">📄 {r.name}</div>
+          <div className="flex items-baseline gap-2">
+            <span className="text-3xl font-extrabold text-amber-600 dark:text-amber-400">{r.ai ?? '–'}%</span>
+            <span className="text-sm font-semibold">AI</span>
+            {r.predictedClass && (
+              <span className="ml-auto rounded-full bg-gray-100 dark:bg-slate-800 px-2.5 py-1 text-xs font-semibold">
+                {GZ_CLASS[r.predictedClass] || r.predictedClass}
+              </span>
+            )}
+          </div>
+          <div className="flex h-3 overflow-hidden rounded-full bg-gray-200 dark:bg-slate-700" role="img"
+            aria-label={`AI ${r.ai}%, mixed ${r.mixed}%, human ${r.human}%`}>
+            <span className="bg-amber-500" style={{ width: `${r.ai || 0}%` }} />
+            <span className="bg-violet-500" style={{ width: `${r.mixed || 0}%` }} />
+            <span className="bg-emerald-500" style={{ width: `${r.human || 0}%` }} />
+          </div>
+          <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-600 dark:text-gray-300">
+            <span><span className="inline-block h-2 w-2 rounded-full bg-amber-500" /> AI {r.ai}%</span>
+            <span><span className="inline-block h-2 w-2 rounded-full bg-violet-500" /> Mixed {r.mixed}%</span>
+            <span><span className="inline-block h-2 w-2 rounded-full bg-emerald-500" /> Human {r.human}%</span>
+            {r.confidence && <span>Confidence: {r.confidence}</span>}
+          </div>
+          {r.message && <p className="text-sm">{r.message}.</p>}
+          {r.subclass?.message && <p className="text-sm text-gray-600 dark:text-gray-300">{r.subclass.message}</p>}
+          <p className="text-sm">{r.flaggedCount} of {r.sentences} sentences highlighted as AI.</p>
+          {r.flagged?.length > 0 && (
+            <details className="rounded-lg bg-amber-50 dark:bg-amber-900/20 p-2">
+              <summary className="cursor-pointer text-sm font-semibold">Show the sentences highlighted as AI</summary>
+              <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm">
+                {r.flagged.map((t, k) => <li key={k} className="bg-amber-200/60 dark:bg-amber-700/30">{t}</li>)}
+              </ol>
+              {r.flaggedCount > r.flagged.length && (
+                <p className="mt-1 text-xs text-gray-500">First {r.flagged.length} shown.</p>
+              )}
+            </details>
+          )}
+        </div>
+      ))}
+      <p className="text-xs text-gray-500">Results come directly from GPTZero{items[0]?.version ? ` (model ${items[0].version})` : ''}. They are probabilities, not proof.</p>
+    </div>
+  )
+}
+
 async function downloadAllLinks(urls) {
   for (const url of urls) {
     const a = document.createElement('a')
@@ -391,16 +442,19 @@ export default function ReportsCheckout({ open, presetType, openOrder, ordersFir
     }
   }, [open])
 
+  // JK_GPTZERO_V1: opened from the GPTZero card: GPTZero documents only, one fixed price.
+  const gptzeroMode = presetType === 'GPTZERO'
   // Service options exactly as the bot offers them right now.
   const services = useMemo(() => {
     if (!config) return []
+    if (gptzeroMode) return config.gptzero ? [config.gptzero] : []
     const list = [...config.services]
     const d = config.discount
     if (d?.enabled && d.requiresCode && !list.some(s => s.type === 'RESALE')) {
       list.push({ type: 'RESALE', label: `${d.label} (code required)`, price: d.price, needsCode: true })
     }
     return list
-  }, [config])
+  }, [config, gptzeroMode])
   // The card button the customer clicked decides the first choice.
   const defaultType = services.find(s => s.type === presetType)?.type || services[0]?.type || ''
   // JK_PPTX_CHOICE_V1: a PowerPoint gets a Similarity report only: at the Similarity price, or at
@@ -464,6 +518,10 @@ export default function ReportsCheckout({ open, presetType, openOrder, ordersFir
       // JK_PPTX_SIMILARITY_ONLY_V1: PowerPoint files get a Similarity report only (like Turnitin).
       // JK_PPTX_CHOICE_V1: the customer chooses: check Similarity only, or convert to PDF.
       if (isPptx(file.name)) {
+        if (gptzeroMode) {
+          setError(`${file.name}: GPTZero can't check PowerPoint files. Please send it as a PDF or DOCX.`)
+          continue
+        }
         if (!pptxType) {
           setError(`${file.name}: PowerPoint files can't be checked right now. Please send it as a PDF or DOCX.`)
           continue
@@ -517,6 +575,13 @@ export default function ReportsCheckout({ open, presetType, openOrder, ordersFir
   async function refreshServices(serverSaid = false) {
     let fresh
     try { fresh = await reportsApi.config() } catch { return false }
+    if (gptzeroMode) {
+      if (fresh.gptzero && !serverSaid) return false
+      setConfig(fresh)
+      setPriceNotice('')
+      setError(fresh.gptzero ? 'Please check the price, then tap Pay again.' : 'GPTZero AI reports are not available right now.')
+      return true
+    }
     const list = [...(fresh.services || [])]
     const d = fresh.discount
     if (d?.enabled && d.requiresCode && !list.some(s => s.type === 'RESALE')) list.push({ type: 'RESALE', needsCode: true })
@@ -594,7 +659,7 @@ export default function ReportsCheckout({ open, presetType, openOrder, ordersFir
           return
         }
       }
-      const choices = files.map(f => ({ type: f.type, filter: config.similarityFilterChoice ? f.filter : undefined }))
+      const choices = files.map(f => ({ type: f.type, filter: config.similarityFilterChoice && !gptzeroMode ? f.filter : undefined }))
       let res
       if (method === 'wallet') {
         setBusy('Paying from your balance…')
@@ -729,8 +794,17 @@ export default function ReportsCheckout({ open, presetType, openOrder, ordersFir
       <div className="relative card w-full max-w-2xl max-h-[92vh] overflow-y-auto">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h3 className="text-xl font-bold">Turnitin AI &amp; Similarity Reports</h3>
-            <p className="mt-1 text-sm text-gray-600 dark:text-gray-300">Upload, pay, and download your reports right here when they're ready.</p>
+            {gptzeroMode || status?.service === 'GPTZERO' ? (
+              <>
+                <h3 className="text-xl font-bold">GPTZero AI Reports</h3>
+                <p className="mt-1 text-sm text-gray-600 dark:text-gray-300">Upload and pay; your GPTZero AI result appears right here.</p>
+              </>
+            ) : (
+              <>
+                <h3 className="text-xl font-bold">Turnitin AI &amp; Similarity Reports</h3>
+                <p className="mt-1 text-sm text-gray-600 dark:text-gray-300">Upload, pay, and download your reports right here when they're ready.</p>
+              </>
+            )}
           </div>
           <button className="btn btn-outline px-3" onClick={onClose} aria-label="Close">
             ✕
@@ -757,14 +831,18 @@ export default function ReportsCheckout({ open, presetType, openOrder, ordersFir
             <p className="font-semibold text-emerald-900 dark:text-emerald-200">Your Turnitin orders and reports</p>
             <p className="mt-1 text-sm text-gray-700 dark:text-gray-300">Choose an existing order below to see its status and download available reports.</p>
             <button type="button" className="btn btn-outline mt-3" onClick={() => setShowOrdersFirst(false)}>
-              ➕ Start a new Turnitin check
+              ➕ Start a new {gptzeroMode ? 'GPTZero' : 'Turnitin'} check
             </button>
           </div>
         )}
 
-        {config && config.enabled && config.open && showForm && !showOrdersFirst && (
+        {config && gptzeroMode && !config.gptzero && !order && (
+          <div className="mt-4 rounded-xl bg-amber-50 dark:bg-amber-900/30 p-3 text-sm">GPTZero AI reports are not available right now.</div>
+        )}
+
+        {config && config.enabled && config.open && showForm && !showOrdersFirst && (!gptzeroMode || config.gptzero) && (
           <form onSubmit={pay} className="mt-5 space-y-4">
-            {config.discount?.enabled && config.discount.timeText && (
+            {!gptzeroMode && config.discount?.enabled && config.discount.timeText && (
               <p className="rounded-xl bg-emerald-50 dark:bg-emerald-900/30 p-3 text-sm">
                 🏷️ {config.discount.timeText}
                 {config.discount.publicActive ? ' Discount price is active now.' : ''}
@@ -788,14 +866,14 @@ export default function ReportsCheckout({ open, presetType, openOrder, ordersFir
                 type="file"
                 multiple
                 className="hidden"
-                accept={(config.acceptedExtensions || []).join(',')}
+                accept={(config.acceptedExtensions || []).filter(x => !gptzeroMode || x !== '.pptx').join(',')}
                 onChange={e => {
                   addFiles([...e.target.files])
                   e.target.value = ''
                 }}
               />
               <p className="mt-2 text-xs text-gray-500">
-                PDF, DOC, DOCX, RTF, TXT or PPTX · up to {config.maxFiles} documents · 20 MB each
+                {gptzeroMode ? 'PDF, DOC, DOCX, RTF or TXT' : 'PDF, DOC, DOCX, RTF, TXT or PPTX'} · up to {config.maxFiles} documents · 20 MB each
               </p>
             </div>
 
@@ -852,7 +930,7 @@ export default function ReportsCheckout({ open, presetType, openOrder, ordersFir
                       </option>
                     ))}
                   </select>
-                  {config.similarityFilterChoice && (
+                  {config.similarityFilterChoice && !gptzeroMode && (
                     <select
                       className={inputClass}
                       value={f.filter}
@@ -1178,6 +1256,8 @@ export default function ReportsCheckout({ open, presetType, openOrder, ordersFir
                 </p>
               </div>
             )}
+
+            {status.gptzero?.length > 0 && !status.deleted && <GptzeroResults items={status.gptzero} />}
 
             {status.highlights?.length > 0 && !status.deleted && (
               <HighlightsOffer order={order} items={status.highlights} defaultPhone={phone} onStatus={setStatus} wallet={wallet} onWallet={setWallet} />
