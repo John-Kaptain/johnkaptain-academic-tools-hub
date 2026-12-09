@@ -79,8 +79,9 @@ export const reportsApi = {
   resellerCancel: orderId => call(`/api/web/reseller/orders/${encodeURIComponent(orderId)}/cancel`, { method: 'POST', json: {} }),
   deleteData: (orderId, token) => call(`/api/web/orders/${orderId}/delete`, { method: 'POST', token }),
   message: (orderId, token, text) => call(`/api/web/orders/${orderId}/message`, { method: 'POST', token, json: { text } }),
-  highlights: (orderId, token, fileId, phone) =>
-    call(`/api/web/orders/${orderId}/highlights`, { method: 'POST', token, json: { fileId, phone } }),
+  // JK_WALLET_HIGHLIGHTS_V1: payWith 'balance' = the signed-in account's prepaid balance (no phone).
+  highlights: (orderId, token, fileId, phone, payWith) =>
+    call(`/api/web/orders/${orderId}/highlights`, { method: 'POST', token, json: payWith === 'balance' ? { fileId, payWith } : { fileId, phone } }),
   proof: (orderId, token, text) => call(`/api/web/orders/${orderId}/proof`, { method: 'POST', token, json: { text } }),
   // Binance Pay (USDT), Turnitin orders only.
   binance: (orderId, token, payload) => call(`/api/web/orders/${orderId}/binance`, { method: 'POST', token, json: payload }),
