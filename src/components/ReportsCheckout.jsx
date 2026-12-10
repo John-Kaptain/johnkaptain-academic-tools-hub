@@ -621,15 +621,25 @@ export default function ReportsCheckout({ open, presetType, openOrder, ordersFir
         const created = await reportsApi.createOrder()
         current = { orderId: created.orderId, token: created.token }
         setOrder(current)
-        const long = [], noAi = []
+        const long = [], noAi = [], words = []
         for (let i = 0; i < files.length; i++) {
           setBusy(`Uploading ${i + 1} of ${files.length}: ${files[i].file.name}`)
           const up = await reportsApi.upload(current.orderId, current.token, files[i].file)
           long.push(Boolean(up?.file?.longEssay))
           noAi.push(Boolean(up?.file?.aiMayBeUnavailable))
+          words.push(Number.isFinite(up?.file?.words) ? up.file.words : null)
         }
         current = { ...current, uploaded: true }
         setOrder(current)
+        // JK_GPTZERO_WORD_LIMIT_V1: stop before payment when a document is over the GPTZero word limit.
+        const maxWords = gptzeroMode ? config?.gptzero?.maxWords : null
+        const over = maxWords ? files.filter((f, i) => words[i] > maxWords).map(f => f.file.name) : []
+        if (over.length) {
+          const n = maxWords.toLocaleString('en-US')
+          setError(`We check documents of up to ${n} words with GPTZero. ${over.map(x => `“${x}”`).join(', ')} ` +
+            `${over.length > 1 ? 'are' : 'is'} longer than that. Remove ${over.length > 1 ? 'them' : 'it'}, or add a shorter version (up to ${n} words).`)
+          return
+        }
         // JK_LONG_ESSAY_PRICE_V1: a document over the long-essay limit changes the total.
         // JK_AI_OVER_30K_NOTICE_V1: a document over 30,000 words may get no AI report.
         // Either way, stop before any payment and say so; the next tap pays.
@@ -874,6 +884,7 @@ export default function ReportsCheckout({ open, presetType, openOrder, ordersFir
               />
               <p className="mt-2 text-xs text-gray-500">
                 {gptzeroMode ? 'PDF, DOC, DOCX, RTF or TXT' : 'PDF, DOC, DOCX, RTF, TXT or PPTX'} · up to {config.maxFiles} documents · 20 MB each
+                {gptzeroMode && config.gptzero?.maxWords ? ` · up to ${config.gptzero.maxWords.toLocaleString('en-US')} words each` : ''}
               </p>
             </div>
 
