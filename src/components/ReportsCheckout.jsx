@@ -5,6 +5,8 @@ import NotifyButton from './NotifyButton.jsx'
 import InstallAppButton from './InstallAppButton.jsx'
 
 import TurnitinMessages from './TurnitinMessages.jsx'
+import OrderPagination from './OrderPagination.jsx'
+import { orderPage, canDeleteOrder, selectedOnPage } from '../orderPagination.js'
 
 const WHATSAPP = 'https://wa.me/254701730921'
 const STAGE_TEXT = {
@@ -317,22 +319,55 @@ export function RecentOrderHighlights({ order, status, onOpen }) {
 function RecentOrders({ recent, onOpen, onForget }) {
   const [info, setInfo] = useState({})
   const [busyAll, setBusyAll] = useState('')
+  const [page, setPage] = useState(1)
+  const [picked, setPicked] = useState(() => new Set())
+  const [deleting, setDeleting] = useState(false)
+  const [deleteNotice, setDeleteNotice] = useState('')
+  const pagination = orderPage(recent, page, 6)
+  const eligible = o => canDeleteOrder(info[o.orderId])
+  const deletable = pagination.items.filter(eligible)
+  const selected = selectedOnPage(pagination.items, picked, eligible)
+  const allPicked = deletable.length > 0 && deletable.every(o => picked.has(o.orderId))
+  const changePage = n => { setPage(n); setPicked(new Set()) }
+  async function deleteSelected() {
+    if (!selected.length || deleting || !window.confirm(`Permanently delete documents and reports for ${selected.length} selected order(s) from the server? Download any reports you need first.`)) return
+    setDeleting(true); setDeleteNotice('')
+    const failures = []
+    let count = 0
+    for (const o of selected) {
+      try {
+        await reportsApi.deleteData(o.orderId, o.token)
+        setInfo(m => ({ ...m, [o.orderId]: { deleted: true } }))
+        onForget(o.orderId)
+        count++
+      } catch (err) { failures.push(`${o.orderId}: ${err.message}`) }
+    }
+    setPicked(new Set()); setDeleting(false)
+    setDeleteNotice(`Deleted ${count} order(s).` + (failures.length ? ` Not deleted: ${failures.join('; ')}` : ''))
+  }
   useEffect(() => {
     let alive = true
-    recent.slice(0, 10).forEach(o => {
+    pagination.items.forEach(o => {
       reportsApi
         .status(o.orderId, o.token)
         .then(r => alive && setInfo(m => ({ ...m, [o.orderId]: r.status })))
         .catch(() => alive && setInfo(m => ({ ...m, [o.orderId]: { missing: true } })))
     })
     return () => { alive = false }
-  }, [recent])
+  }, [recent, pagination.page])
+  useEffect(() => { if (page !== pagination.page) { setPage(pagination.page); setPicked(new Set()) } }, [page, pagination.page])
   return (
     <div className="mt-6 border-t border-gray-200 dark:border-gray-700 pt-4">
       <div className="font-semibold">📄 Your reports</div>
       <p className="text-xs text-gray-500 dark:text-gray-400">Your orders on this device. Tap ⬇️ Download to save a report.</p>
+      {deletable.length > 0 && <div className="mt-3 flex flex-wrap items-center gap-3 text-sm">
+        <label className="flex items-center gap-2 font-semibold"><input type="checkbox" checked={allPicked} disabled={deleting} onChange={() => setPicked(allPicked ? new Set() : new Set(deletable.map(o => o.orderId)))} /> Select all finished shown</label>
+        <button type="button" className="btn btn-outline text-sm text-red-600" disabled={deleting || !selected.length} onClick={deleteSelected}>{deleting ? 'Deleting…' : `Delete selected (${selected.length})`}</button>
+        <span className="text-xs text-gray-500">Deletes the entire selected order, including its documents and reports.</span>
+      </div>}
+      {deleteNotice && <p role="status" className="mt-2 text-sm">{deleteNotice}</p>}
       <div className="mt-3 space-y-3">
-        {recent.map(o => {
+        {pagination.items.map(o => {
           const st = info[o.orderId]
           const names = (st?.files || []).map(f => f.name).filter(Boolean)
           const title = names.length ? names[0] + (names.length > 1 ? ` (+${names.length - 1} more)` : '') : 'Turnitin order'
@@ -342,7 +377,8 @@ function RecentOrders({ recent, onOpen, onForget }) {
           return (
             <div key={o.orderId} className="rounded-xl border border-gray-200 dark:border-gray-700 p-3">
               <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
+                {eligible(o) && <input type="checkbox" className="mt-1 h-4 w-4 shrink-0" aria-label={`Select order ${o.orderId}`} checked={picked.has(o.orderId)} disabled={deleting} onChange={() => setPicked(p => { const n = new Set(p); if (n.has(o.orderId)) n.delete(o.orderId); else n.add(o.orderId); return n })} />}
+                <div className="min-w-0 flex-1">
                   <div className="font-semibold truncate">{st ? title : 'Loading…'}</div>
                   <div className="text-xs text-gray-500">
                     {st?.createdAt ? new Date(st.createdAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) + ' · ' : ''}Order {o.orderId}
@@ -381,7 +417,7 @@ function RecentOrders({ recent, onOpen, onForget }) {
                 <button className="text-sm font-semibold text-blue-700 dark:text-blue-400" onClick={() => onOpen(o)}>
                   Open order ›
                 </button>
-                <button className="text-xs text-gray-500 hover:text-red-600" title="Remove from this device" onClick={() => onForget(o.orderId)}>
+                <button className="text-xs text-gray-500 hover:text-red-600" title="Remove from this device" disabled={deleting} onClick={() => onForget(o.orderId)}>
                   Remove ✕
                 </button>
               </div>
@@ -389,6 +425,7 @@ function RecentOrders({ recent, onOpen, onForget }) {
           )
         })}
       </div>
+      <OrderPagination pagination={pagination} onPage={changePage} disabled={deleting} />
     </div>
   )
 }
