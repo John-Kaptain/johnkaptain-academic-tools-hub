@@ -9,6 +9,8 @@ import './index.css'
 import { account, currentAccount } from './account.js'
 import { reportsApi, REPORTS_API, identityHeaders } from './reportsApi.js'
 import InstallAppButton from './components/InstallAppButton.jsx'
+import OrderPagination from './components/OrderPagination.jsx'
+import { orderPage, canDeleteOrder, selectedOnPage } from './orderPagination.js'
 
 const STAGE = {
   PAID: 'Paid — starting',
@@ -113,6 +115,7 @@ function Portal() {
   const [notice, setNotice] = useState('')
   // JK_RESELLER_FILES_V1: each upload is { file, filter, sel }.
   const [files, setFiles] = useState([])
+  const [page, setPage] = useState(1)
   const [picked, setPicked] = useState(() => new Set()) // orders ticked for deletion
   const [downloading, setDownloading] = useState('') // which report is being fetched
   const [refreshing, setRefreshing] = useState('') // JK_RESELLER_REFRESH_V1: '' | 'busy' | 'done'
@@ -238,12 +241,15 @@ function Portal() {
       await load()
     } catch (err) { setError(err.message) } finally { setBusy('') }
   }
-  const canDelete = o => ['DELIVERED', 'CANCELLED', 'PAYMENT_FAILED'].includes(o.stage)
-  const deletable = me.orders.filter(canDelete)
+  const pagination = orderPage(me.orders, page, 10)
+  const canDelete = canDeleteOrder
+  const deletable = pagination.items.filter(canDelete)
+  const selected = selectedOnPage(pagination.items, picked, canDelete)
+  const changePage = n => { setPage(n); setPicked(new Set()) }
   const allPicked = deletable.length > 0 && deletable.every(o => picked.has(o.orderId))
   const togglePick = id => setPicked(p => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n })
   async function deleteOrders() {
-    const ids = [...picked].filter(id => deletable.some(o => o.orderId === id))
+    const ids = selected.map(o => o.orderId)
     if (!ids.length) return
     if (!window.confirm(`Delete ${ids.length} order${ids.length > 1 ? 's' : ''} (documents and reports) from our server? This cannot be undone.`)) return
     setError(''); setNotice('')
@@ -253,7 +259,8 @@ function Portal() {
       const failed = results.filter(r => !r.ok)
       setPicked(new Set())
       setNotice(failed.length ? `Deleted ${results.length - failed.length}. Not deleted: ${failed.map(r => `${r.orderId} (${r.error})`).join('; ')}` : `Deleted ${results.length} order${results.length > 1 ? 's' : ''}.`)
-      await load()
+      const updated = await load()
+      if (updated) setPage(orderPage(updated.orders, pagination.page, 10).page)
     } catch (err) { setError(err.message) } finally { setBusy('') }
   }
   const anySel = files.some(f => f.sel)
@@ -415,17 +422,17 @@ function Portal() {
             <label className="flex items-center gap-2 font-semibold">
               <input type="checkbox" className="h-4 w-4" checked={allPicked}
                 onChange={() => setPicked(allPicked ? new Set() : new Set(deletable.map(o => o.orderId)))} />
-              Select all finished
+              Select all finished shown
             </label>
-            <button type="button" className="btn btn-outline text-sm text-red-600" disabled={Boolean(busy) || picked.size === 0} onClick={deleteOrders}>
-              🗑 Delete selected{picked.size ? ` (${picked.size})` : ''}
+            <button type="button" className="btn btn-outline text-sm text-red-600" disabled={Boolean(busy) || selected.length === 0} onClick={deleteOrders}>
+              🗑 Delete selected{selected.length ? ` (${selected.length})` : ''}
             </button>
             <span className="text-xs text-gray-500">Download your reports first. Orders still being checked can't be deleted yet.</span>
           </div>
         )}
         {me.orders.length === 0 ? <p className="mt-2 text-sm text-gray-500">No orders yet.</p> : (
           <div className="mt-3 space-y-3">
-            {me.orders.map(o => (
+            {pagination.items.map(o => (
               <div key={o.orderId} className="rounded-xl border border-gray-200 dark:border-gray-700 p-3">
                 <div className="flex flex-wrap items-center gap-2 text-sm">
                   {canDelete(o) && (
@@ -485,6 +492,7 @@ function Portal() {
             ))}
           </div>
         )}
+        <OrderPagination pagination={pagination} onPage={changePage} disabled={Boolean(busy)} />
       </div>
 
       <details className="p-5 rounded-2xl bg-white dark:bg-slate-900 shadow">
