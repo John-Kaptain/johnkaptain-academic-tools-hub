@@ -1,0 +1,43 @@
+name: Report pagination regression
+on:
+  push:
+    branches: [report-deck-pagination-20261212]
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - name: Verify pagination and deletion eligibility
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict'
+          import { orderPage, canDeleteOrder, selectedOnPage } from './src/orderPagination.js'
+          const orders = Array.from({length: 23}, (_, i) => ({orderId: String(i), stage: i % 2 ? 'PROCESSING' : 'DELIVERED'}))
+          assert.equal(orderPage(orders, 1, 6).items.length, 6)
+          assert.equal(orderPage(orders, 2, 6).items[0].orderId, '6')
+          assert.equal(orderPage(orders, 4, 6).items.length, 5)
+          assert.equal(orderPage(orders, 1, 10).items.length, 10)
+          assert.equal(orderPage(orders, 99, 10).page, 3)
+          assert.equal(orderPage([], 3, 6).page, 1)
+          assert.equal(orderPage(orders.slice(0, 6), 2, 6).page, 1)
+          for (const stage of ['DELIVERED','CANCELLED','PAYMENT_FAILED']) assert(canDeleteOrder({stage}))
+          for (const stage of ['PROCESSING','PARTLY_DELIVERED','DRAFT','QUEUED']) assert(!canDeleteOrder({stage}))
+          assert(!canDeleteOrder({stage:'DELIVERED', deleted:true}))
+          assert(!canDeleteOrder({stage:'DELIVERED', missing:true}))
+          assert(!canDeleteOrder(null))
+          const picked = new Set(orders.map(o => o.orderId))
+          assert.deepEqual(selectedOnPage(orderPage(orders, 2, 6).items, picked, canDeleteOrder).map(o => o.orderId), ['6','8','10'])
+          assert.deepEqual(selectedOnPage(orderPage(orders, 2, 10).items, picked, canDeleteOrder).map(o => o.orderId), ['10','12','14','16','18'])
+          console.log('Pagination and selection assertions passed')
+          JS
+      - run: npm run build
