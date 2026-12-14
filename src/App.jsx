@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import Navbar from './components/Navbar.jsx'
+import FestiveBanner from './components/FestiveBanner.jsx'
 import Card from './components/Card.jsx'
 import Modal from './components/Modal.jsx'
 import ReportsCheckout from './components/ReportsCheckout.jsx'
@@ -196,7 +197,7 @@ export default function App() {
 
       <section className="hero relative">
         <div className="container-narrow py-5 sm:py-6">
-          <div className="rounded-2xl bg-white/95 dark:bg-slate-900/95 backdrop-blur px-4 sm:px-6 py-4 shadow">
+          <div className={"rounded-2xl bg-white/95 dark:bg-slate-900/95 backdrop-blur px-4 sm:px-6 py-4 shadow" + (reportsConfig?.festive?.enabled === true && typeof reportsConfig.festive.message === "string" && reportsConfig.festive.message.trim() ? " jk-festive-welcome" : "")}>
             <h1 className="text-2xl sm:text-4xl font-extrabold text-black dark:text-white tracking-tight">
               Welcome to the JK Academic Tools Hub
             </h1>
@@ -205,6 +206,7 @@ export default function App() {
               Academic tools and services for students, researchers, and online workers.
             </p>
 
+            <FestiveBanner config={reportsConfig?.festive} />
             <details className="mt-3 rounded-xl bg-gray-50 dark:bg-slate-800 px-4 py-3">
               <summary className="cursor-pointer font-medium text-gray-900 dark:text-gray-100">
                 More about this site
