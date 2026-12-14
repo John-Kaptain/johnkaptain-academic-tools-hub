@@ -9,6 +9,7 @@ import './index.css'
 import { account, currentAccount } from './account.js'
 import { reportsApi, REPORTS_API, identityHeaders } from './reportsApi.js'
 import InstallAppButton from './components/InstallAppButton.jsx'
+import FestiveBanner from './components/FestiveBanner.jsx'
 import OrderPagination from './components/OrderPagination.jsx'
 import { orderPage, canDeleteOrder, selectedOnPage } from './orderPagination.js'
 
@@ -519,6 +520,12 @@ function Portal() {
 
 function ResellerApp() {
   const [signedIn, setSignedIn] = useState(() => Boolean(currentAccount()))
+  const [festive, setFestive] = useState(null)
+  useEffect(() => {
+    let active = true
+    reportsApi.config().then(config => { if (active) setFestive(config.festive) }).catch(() => {})
+    return () => { active = false }
+  }, [])
   useEffect(() => {
     if (window.matchMedia?.('(prefers-color-scheme: dark)').matches) document.documentElement.classList.add('dark')
     const sync = () => setSignedIn(Boolean(currentAccount()))
@@ -541,6 +548,7 @@ function ResellerApp() {
         </div>
       </header>
       <main className="mx-auto max-w-3xl p-4">
+        <FestiveBanner config={festive} variant="reseller" />
         {signedIn ? <Portal /> : <SignIn onSignedIn={() => setSignedIn(true)} />}
         <div className="mt-8 text-center">
           <p className="text-base font-semibold text-gray-700 dark:text-gray-200">Need help?</p>
