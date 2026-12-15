@@ -8,8 +8,10 @@ import TurnitinCard from './components/TurnitinCard.jsx'
 import GptzeroCard from './components/GptzeroCard.jsx'
 import { reportsApi, savedOrders, lastSeen } from './reportsApi.js'
 import Footer from './components/Footer.jsx'
+import StatsSection from './components/StatsSection.jsx'
 import ShopOrders from './components/ShopOrders.jsx'
 import AccountModal from './components/AccountModal.jsx'
+import { currentAccount } from './account.js'
 import SupportModal from './components/SupportModal.jsx'
 import { support, supportSeen, supportUsed } from './support.js'
 import { shopChat, savedShopOrders, shopLastSeen } from './shopChat.js'
@@ -61,6 +63,12 @@ export default function App() {
   const [shopUnread, setShopUnread] = useState([])
   const [shopInitial, setShopInitial] = useState(null)
   const [accountOpen, setAccountOpen] = useState(false)
+  const [signedIn, setSignedIn] = useState(() => Boolean(currentAccount()))
+  useEffect(() => {
+    const sync = () => setSignedIn(Boolean(currentAccount()))
+    window.addEventListener('jk-account-changed', sync)
+    return () => window.removeEventListener('jk-account-changed', sync)
+  }, [])
   const [supportOpen, setSupportOpen] = useState(false)
   // JK_SIGNIN_NUDGE_V1: "Sign in with email" on an order card opens the account window.
   useEffect(() => {
@@ -206,6 +214,17 @@ export default function App() {
               Academic tools and services for students, researchers, and online workers.
             </p>
 
+            {/* JK_REFERRALS_V1: sign in, share your link, earn 15%. */}
+            <div className="mt-3 flex flex-col sm:flex-row sm:items-center gap-3 rounded-xl border border-emerald-300 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-900/25 px-4 py-3">
+              <p className="flex-1 text-sm sm:text-base text-emerald-950 dark:text-emerald-100 leading-relaxed">
+                🎁 <strong>Earn 15% for every friend you refer.</strong> Sign in with your email to get your own referral link. When a
+                friend joins through it, 15% of their first two Turnitin or GPTZero orders goes to your balance.
+              </p>
+              <button type="button" className="btn btn-primary shrink-0" onClick={() => setAccountOpen(true)}>
+                {signedIn ? 'Get my referral link' : 'Sign in & get my link'}
+              </button>
+            </div>
+
             <FestiveBanner config={reportsConfig?.festive} />
             <details className="mt-3 rounded-xl bg-gray-50 dark:bg-slate-800 px-4 py-3">
               <summary className="cursor-pointer font-medium text-gray-900 dark:text-gray-100">
@@ -219,8 +238,9 @@ export default function App() {
                   useful academic services.
                 </p>
 
-                <p className="font-medium text-gray-900 dark:text-gray-100">
-                  Enjoy 15% Referral Bonus on each Member Referred to Our Services
+                <p>
+                  Signing in is optional, but it keeps your orders and reports on any device, gives you the cheaper Recheck price
+                  for the same file within 24 hours, and gives you a referral link that earns 15% of a new friend's first two Turnitin or GPTZero orders.
                 </p>
               </div>
             </details>
@@ -242,32 +262,50 @@ export default function App() {
         {CATEGORIES.map(cat => (
           <section key={cat.id} id={cat.id} className={`catalog-section px-3 sm:px-4 py-5 rounded-2xl ${sectionBg[cat.id]}`}>
             <h2 className="section-title">{cat.title}</h2>
-            <div className="mt-4 grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4">
-              {filterItems(cat.items).map(item =>
-                item.id === REPORTS_ITEM ? (
-                  <TurnitinCard
-                    key={item.id}
-                    config={reportsConfig}
-                    onChoose={openReports}
-                    supportNotice={supportNotice}
-                    hasOrders={hasOrders}
-                    onOpenOrder={o => openReports(null, o, !o)}
-                  />
-                ) : item.id === GPTZERO_ITEM ? (
-                  <GptzeroCard
-                    key={item.id}
-                    config={reportsConfig}
-                    onChoose={openReports}
-                    hasOrders={hasOrders}
-                    onOpenOrders={() => openReports('GPTZERO', null, true)}
-                  />
-                ) : (
-                  <Card key={item.id} item={item} onOpen={setModalItem} />
-                ),
-              )}
-            </div>
+            {/* JK_DETECTION_LAYOUT_V1: the two big checkout cards share their own row; the other tools follow in the usual grid. */}
+            {(() => {
+              const items = filterItems(cat.items)
+              const featured = items.filter(i => i.id === REPORTS_ITEM || i.id === GPTZERO_ITEM)
+              const rest = items.filter(i => !featured.includes(i))
+              return (
+                <>
+                  {featured.length > 0 && (
+                    <div className={'mt-5 grid grid-cols-1 gap-6 ' + (featured.length > 1 ? 'lg:grid-cols-2' : '')}>
+                      {featured.map(item =>
+                        item.id === REPORTS_ITEM ? (
+                          <TurnitinCard
+                            key={item.id}
+                            config={reportsConfig}
+                            onChoose={openReports}
+                            supportNotice={supportNotice}
+                            hasOrders={hasOrders}
+                            onOpenOrder={o => openReports(null, o, !o)}
+                          />
+                        ) : (
+                          <GptzeroCard
+                            key={item.id}
+                            config={reportsConfig}
+                            onChoose={openReports}
+                            hasOrders={hasOrders}
+                            onOpenOrders={() => openReports('GPTZERO', null, true)}
+                          />
+                        ),
+                      )}
+                    </div>
+                  )}
+                  {rest.length > 0 && (
+                    <div className={(featured.length ? 'mt-6' : 'mt-4') + ' grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4'}>
+                      {rest.map(item => (
+                        <Card key={item.id} item={item} onOpen={setModalItem} />
+                      ))}
+                    </div>
+                  )}
+                </>
+              )
+            })()}
           </section>
         ))}
+        <StatsSection />
       </main>
 
       <Footer />

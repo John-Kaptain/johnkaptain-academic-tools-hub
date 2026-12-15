@@ -5,6 +5,26 @@ import { REPORTS_API, savedOrders, rememberOrder } from './reportsApi.js'
 import { savedShopOrders, rememberShopOrder } from './shopChat.js'
 
 const KEY = 'jk-account'
+const REF_KEY = 'jk-ref'
+
+// JK_REFERRALS_V1: a friend's link (?ref=CODE) is remembered on this device until
+// they sign in for the first time; the hub links new accounts only.
+export function pendingRef() {
+  try { return localStorage.getItem(REF_KEY) || '' } catch { return '' }
+}
+if (typeof window !== 'undefined') {
+  try {
+    const url = new URL(window.location.href)
+    const ref = (url.searchParams.get('ref') || '').trim().toUpperCase()
+    if (/^[A-Z2-9]{6}$/.test(ref)) {
+      try { localStorage.setItem(REF_KEY, ref) } catch { /* storage unavailable */ }
+    }
+    if (url.searchParams.has('ref')) {
+      url.searchParams.delete('ref')
+      window.history.replaceState(null, '', url.pathname + url.search + url.hash)
+    }
+  } catch { /* ignore */ }
+}
 
 export function currentAccount() {
   try {
@@ -45,8 +65,10 @@ const localOrders = () => [
 export const account = {
   sendCode: email => call('/code', { method: 'POST', json: { email } }),
   async verify(email, code, name = '') {
-    const r = await call('/verify', { method: 'POST', json: { email, code, name } })
+    const ref = pendingRef()
+    const r = await call('/verify', { method: 'POST', json: { email, code, name, ...(ref ? { ref } : {}) } })
     setAccount({ session: r.session, email: r.email, name: r.name || null })
+    try { localStorage.removeItem(REF_KEY) } catch { /* storage unavailable */ }
     // Orders already on this device join the account.
     await call('/claim', { method: 'POST', json: { orders: localOrders() } }).catch(() => {})
     return r
@@ -75,6 +97,8 @@ export const account = {
     else rememberOrder(id, token)
     return { orderId: id, token }
   },
+  // JK_REFERRALS_V1: { code, link, percent, purchases, friends, earned }
+  referral: () => call('/referral'),
   async signOut() {
     await call('/signout', { method: 'POST' }).catch(() => {})
     setAccount(null)

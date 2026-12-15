@@ -11,6 +11,7 @@ import { reportsApi, REPORTS_API, identityHeaders } from './reportsApi.js'
 import InstallAppButton from './components/InstallAppButton.jsx'
 import FestiveBanner from './components/FestiveBanner.jsx'
 import OrderPagination from './components/OrderPagination.jsx'
+import ReferralPanel from './components/ReferralPanel.jsx'
 import { orderPage, canDeleteOrder, selectedOnPage } from './orderPagination.js'
 
 const STAGE = {
@@ -321,6 +322,7 @@ function Portal() {
           <input className={input} inputMode="tel" placeholder="M-Pesa number 07XXXXXXXX" value={phone} onChange={e => setPhone(e.target.value)} />
           <button className="btn btn-primary" disabled={Boolean(busy) || waitingTopup || !(count >= 1)}>{waitingTopup ? 'Waiting for payment…' : `💳 Pay Ksh ${(Number(count) || 0) * me.price}`}</button>
         </form>
+        <div className="mt-4"><ReferralPanel balanceLabel="reseller balance" /></div>
       </div>
 
       <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 shadow">
