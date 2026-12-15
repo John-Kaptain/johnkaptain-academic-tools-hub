@@ -17,7 +17,7 @@ export default function ReferralPanel({ balanceLabel = 'wallet balance' }) {
   const copy = async (text, what) => {
     try { await navigator.clipboard.writeText(text); setCopied(what); setTimeout(() => setCopied(''), 2000) } catch { /* clipboard blocked */ }
   }
-  const times = info.purchases === 1 ? 'first paid report order' : info.purchases === 2 ? 'first and second paid report orders (Turnitin or GPTZero)' : `first ${info.purchases} paid report orders`
+  const times = info.purchases === 1 ? 'first paid order' : info.purchases === 2 ? 'first and second paid orders (reports or any other service)' : `first ${info.purchases} paid orders`
 
   return (
     <section className="rounded-xl border border-emerald-300 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-900/25 p-3 text-sm">
