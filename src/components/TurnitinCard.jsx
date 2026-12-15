@@ -42,14 +42,14 @@ export default function TurnitinCard({ config, onChoose, supportNotice, hasOrder
   }
 
   return (
-    <div className="col-span-2 xl:col-span-3 relative flex flex-col sm:flex-row gap-4 rounded-2xl p-4 sm:p-5 bg-gradient-to-br from-white to-emerald-50 dark:from-slate-900 dark:to-emerald-950/40 ring-2 ring-emerald-500 shadow-xl">
+    <div className="relative flex h-full flex-col sm:flex-row lg:flex-col gap-4 rounded-2xl p-4 sm:p-5 bg-gradient-to-br from-white to-emerald-50 dark:from-slate-900 dark:to-emerald-950/40 ring-2 ring-emerald-500 shadow-xl">
       <span className="absolute -top-3 left-4 rounded-full bg-emerald-600 px-3 py-1 text-xs font-semibold text-white shadow">
         ⚡ Automated · Instant M-Pesa checkout
       </span>
       <img
         src={IMAGE}
         alt="Turnitin AI and similarity report"
-        className="w-full sm:w-2/5 sm:self-start aspect-video sm:aspect-auto sm:h-[22rem] rounded-xl object-cover object-left-top bg-white"
+        className="w-full sm:w-2/5 sm:self-start aspect-video sm:aspect-auto sm:h-[22rem] lg:w-full lg:h-56 rounded-xl object-cover object-left-top bg-white"
       />
       <div className="flex flex-1 flex-col">
         <h3 className="text-xl font-extrabold text-gray-900 dark:text-white">Turnitin Reports</h3>

@@ -20,14 +20,14 @@ export default function GptzeroCard({ config, onChoose, hasOrders, onOpenOrders 
   }
 
   return (
-    <div className="col-span-2 xl:col-span-3 relative flex flex-col sm:flex-row gap-4 rounded-2xl p-4 sm:p-5 bg-gradient-to-br from-white to-amber-50 dark:from-slate-900 dark:to-amber-950/30 ring-2 ring-amber-400 shadow-xl">
+    <div className="relative flex h-full flex-col sm:flex-row lg:flex-col gap-4 rounded-2xl p-4 sm:p-5 bg-gradient-to-br from-white to-amber-50 dark:from-slate-900 dark:to-amber-950/30 ring-2 ring-amber-400 shadow-xl">
       <span className="absolute -top-3 left-4 rounded-full bg-amber-500 px-3 py-1 text-xs font-semibold text-white shadow">
         🤖 AI detection · Results in minutes
       </span>
       <img
         src={GPTZERO_IMAGE}
         alt="GPTZero AI detection result"
-        className="w-full sm:w-2/5 sm:self-start aspect-square sm:aspect-auto sm:h-[18rem] rounded-xl object-cover bg-indigo-50"
+        className="w-full sm:w-2/5 sm:self-start aspect-square sm:aspect-auto sm:h-[18rem] lg:w-full lg:h-56 rounded-xl object-cover lg:object-contain bg-indigo-50"
         loading="lazy"
       />
       <div className="flex flex-1 flex-col">
