@@ -232,7 +232,7 @@ export default function App() {
             <div className="mt-3 flex flex-col sm:flex-row sm:items-center gap-3 rounded-xl border border-emerald-300 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-900/25 px-4 py-3">
               <p className="flex-1 text-sm sm:text-base text-emerald-950 dark:text-emerald-100 leading-relaxed">
                 🎁 <strong>Earn 15% for every friend you refer.</strong> Sign in with your email to get your own referral link. When a
-                friend joins through it, 15% of their first two orders (reports or any other service) goes to your balance.
+                friend joins through it, 15% of their first three orders (reports or any other service) goes to your balance.
               </p>
               <button type="button" className="btn btn-primary shrink-0" onClick={() => setAccountOpen(true)}>
                 {signedIn ? 'Get my referral link' : 'Sign in & get my link'}
@@ -254,7 +254,7 @@ export default function App() {
 
                 <p>
                   Signing in is optional, but it keeps your orders and reports on any device, gives you the cheaper Recheck price
-                  for the same file within 24 hours, and gives you a referral link that earns 15% of a new friend's first two orders, reports or any other service.
+                  for the same file within 24 hours, and gives you a referral link that earns 15% of a new friend's first three orders, reports or any other service.
                 </p>
               </div>
             </details>

@@ -5,7 +5,11 @@ import { REPORTS_API, savedOrders, rememberOrder } from './reportsApi.js'
 import { savedShopOrders, rememberShopOrder } from './shopChat.js'
 
 const KEY = 'jk-account'
-const REF_KEY = 'jk-ref'
+const SITE_REF_KEY = 'jk-ref'
+// JK_RESELLER_REFERRALS_V1: a reseller's invite link opens /reseller; it is kept apart
+// from website referral links so each only applies on its own page.
+const onResellerPage = () => typeof window !== 'undefined' && /^\/reseller(\.html)?\/?$/.test(window.location.pathname)
+const REF_KEY = onResellerPage() ? 'jk-reseller-ref' : SITE_REF_KEY
 
 // JK_REFERRALS_V1: a friend's link (?ref=CODE) is remembered on this device until
 // they sign in for the first time; the hub links new accounts only.
@@ -66,7 +70,7 @@ export const account = {
   sendCode: email => call('/code', { method: 'POST', json: { email } }),
   async verify(email, code, name = '') {
     const ref = pendingRef()
-    const r = await call('/verify', { method: 'POST', json: { email, code, name, ...(ref ? { ref } : {}) } })
+    const r = await call('/verify', { method: 'POST', json: { email, code, name, ...(ref ? { ref, ...(onResellerPage() ? { refKind: 'reseller' } : {}) } : {}) } })
     setAccount({ session: r.session, email: r.email, name: r.name || null })
     try { localStorage.removeItem(REF_KEY) } catch { /* storage unavailable */ }
     // Orders already on this device join the account.
@@ -98,7 +102,7 @@ export const account = {
     return { orderId: id, token }
   },
   // JK_REFERRALS_V1: { code, link, percent, purchases, friends, earned }
-  referral: () => call('/referral'),
+  referral: (kind = 'customer') => call(kind === 'reseller' ? '/referral?kind=reseller' : '/referral'),
   async signOut() {
     await call('/signout', { method: 'POST' }).catch(() => {})
     setAccount(null)
