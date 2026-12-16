@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import Navbar from './components/Navbar.jsx'
 import FestiveBanner from './components/FestiveBanner.jsx'
 import Card from './components/Card.jsx'
@@ -68,6 +68,20 @@ export default function App() {
     const sync = () => setSignedIn(Boolean(currentAccount()))
     window.addEventListener('jk-account-changed', sync)
     return () => window.removeEventListener('jk-account-changed', sync)
+  }, [])
+  // JK_PINNED_BOTTOM_V1: on computers the stats and footer stay pinned at the bottom of
+  // the screen while the cards scroll; the page keeps room for them (--jk-bottom).
+  const bottomRef = useRef(null)
+  useEffect(() => {
+    const el = bottomRef.current
+    if (!el) return
+    const wide = window.matchMedia('(min-width: 1024px)')
+    const set = () => document.documentElement.style.setProperty('--jk-bottom', (wide.matches ? el.offsetHeight : 0) + 'px')
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(set) : null
+    ro?.observe(el)
+    window.addEventListener('resize', set)
+    set()
+    return () => { ro?.disconnect(); window.removeEventListener('resize', set) }
   }, [])
   const [supportOpen, setSupportOpen] = useState(false)
   // JK_SIGNIN_NUDGE_V1: "Sign in with email" on an order card opens the account window.
@@ -258,7 +272,7 @@ export default function App() {
         </div>
       </section>
 
-      <main className="container-narrow space-y-4 pb-6">
+      <main className="container-narrow space-y-4 pb-6 lg:pb-[calc(var(--jk-bottom,0px)+1.5rem)]">
         {CATEGORIES.map(cat => (
           <section key={cat.id} id={cat.id} className={`catalog-section px-3 sm:px-4 py-5 rounded-2xl ${sectionBg[cat.id]}`}>
             <h2 className="section-title">{cat.title}</h2>
@@ -305,10 +319,14 @@ export default function App() {
             })()}
           </section>
         ))}
-        <StatsSection />
       </main>
 
-      <Footer />
+      <div ref={bottomRef} className="lg:fixed lg:inset-x-0 lg:bottom-0 lg:z-30 lg:shadow-[0_-6px_20px_rgba(15,23,42,0.18)]">
+        <div className="container-narrow pb-6 lg:pb-0 lg:max-w-none lg:px-0">
+          <StatsSection />
+        </div>
+        <Footer />
+      </div>
 
       <Modal
         open={!!modalItem}
@@ -351,7 +369,7 @@ export default function App() {
         }}
       />
 
-      <div className="fixed bottom-4 right-4 z-40 flex flex-col items-end gap-2">
+      <div className="fixed bottom-4 lg:bottom-[calc(var(--jk-bottom,0px)+1rem)] right-4 z-40 flex flex-col items-end gap-2">
         {hasOrders && (
           <button
             type="button"

@@ -23,14 +23,14 @@ export default function StatsSection() {
     { label: 'Customers served', value: s.users, note: 'Students, researchers & resellers' },
   ]
   return (
-    <section aria-labelledby="jk-stats-title" className="catalog-section px-3 sm:px-4 py-5 rounded-2xl bg-sky-50 dark:bg-sky-900/20">
-      <h2 id="jk-stats-title" className="section-title">Orders delivered</h2>
-      <div className="mt-4 grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+    <section aria-labelledby="jk-stats-title" className="catalog-section px-3 sm:px-4 py-5 rounded-2xl bg-sky-50 dark:bg-sky-900/20 lg:rounded-none lg:border-x-0 lg:border-b-0 lg:py-2 lg:px-6 lg:flex lg:items-center lg:gap-6">
+      <h2 id="jk-stats-title" className="section-title lg:!text-base lg:whitespace-nowrap">Orders delivered</h2>
+      <div className="mt-4 grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 lg:mt-0 lg:flex-1">
         {tiles.map(t => (
-          <div key={t.label} className="rounded-2xl bg-white dark:bg-slate-900 p-4 shadow text-center">
-            <div className="text-2xl sm:text-3xl font-extrabold text-indigo-700 dark:text-indigo-300 tabular-nums">{fmt(t.value)}</div>
-            <div className="mt-1 text-sm font-semibold text-gray-900 dark:text-gray-100">{t.label}</div>
-            <div className="text-xs text-gray-500 dark:text-gray-400">{t.note}</div>
+          <div key={t.label} className="rounded-2xl bg-white dark:bg-slate-900 p-4 shadow text-center lg:rounded-xl lg:px-3 lg:py-1.5 lg:shadow-sm lg:flex lg:items-baseline lg:justify-center lg:gap-2">
+            <div className="text-2xl sm:text-3xl lg:!text-xl font-extrabold text-indigo-700 dark:text-indigo-300 tabular-nums">{fmt(t.value)}</div>
+            <div className="mt-1 lg:mt-0 text-sm font-semibold text-gray-900 dark:text-gray-100">{t.label}</div>
+            <div className="text-xs text-gray-500 dark:text-gray-400 lg:hidden">{t.note}</div>
           </div>
         ))}
       </div>
