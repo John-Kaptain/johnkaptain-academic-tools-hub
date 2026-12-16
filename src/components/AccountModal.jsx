@@ -77,7 +77,7 @@ export default function AccountModal({ open, onClose, onOpenReport, onOpenShop }
             <ul className="text-sm text-gray-600 dark:text-gray-300 list-disc pl-5 space-y-1">
               <li>See all your orders and reports on any phone or computer.</li>
               <li>Get the cheaper <strong>🔁 Recheck</strong> price when you check the same file again within 24 hours.</li>
-              <li>Get your own referral link and earn <strong>15%</strong> of your friends' first two orders.</li>
+              <li>Get your own referral link and earn <strong>15%</strong> of your friends' first three orders.</li>
               <li>Stay signed in on this device.</li>
             </ul>
             <p className="text-xs text-gray-500">Signing in is optional — you can order without it.</p>
