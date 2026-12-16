@@ -6,7 +6,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
-import { account, currentAccount } from './account.js'
+import { account, currentAccount, pendingRef } from './account.js'
 import { reportsApi, REPORTS_API, identityHeaders } from './reportsApi.js'
 import InstallAppButton from './components/InstallAppButton.jsx'
 import FestiveBanner from './components/FestiveBanner.jsx'
@@ -44,6 +44,12 @@ function SignIn({ onSignedIn }) {
       <h2 className="text-xl font-bold">Reseller sign-in</h2>
       <p className="mt-1 text-sm text-gray-600 dark:text-gray-300">Sign in with your reseller email. We send you a 6-digit code.</p>
       <p className="mt-1 text-sm text-gray-600 dark:text-gray-300">New here? Sign in with your email to request reseller access.</p>
+      {/* JK_RESELLER_REFERRALS_V1 */}
+      {pendingRef() && (
+        <p className="mt-2 rounded-lg bg-emerald-50 dark:bg-emerald-900/30 px-3 py-2 text-sm text-emerald-900 dark:text-emerald-200">
+          🤝 You were invited by a JK reseller. Sign in with your email to request your own reseller account for Turnitin reports.
+        </p>
+      )}
       {!sent ? (
         <form onSubmit={send} className="mt-4 space-y-3">
           <input className={input} type="email" required placeholder="you@example.com" value={email} onChange={e => setEmail(e.target.value)} />
@@ -322,7 +328,7 @@ function Portal() {
           <input className={input} inputMode="tel" placeholder="M-Pesa number 07XXXXXXXX" value={phone} onChange={e => setPhone(e.target.value)} />
           <button className="btn btn-primary" disabled={Boolean(busy) || waitingTopup || !(count >= 1)}>{waitingTopup ? 'Waiting for payment…' : `💳 Pay Ksh ${(Number(count) || 0) * me.price}`}</button>
         </form>
-        <div className="mt-4"><ReferralPanel balanceLabel="reseller balance" /></div>
+        <div className="mt-4"><ReferralPanel kind="reseller" /></div>
       </div>
 
       <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 shadow">
