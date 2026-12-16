@@ -7,7 +7,7 @@ import { currentAccount } from '../account.js'
 // price (WALLET_TOOL_BONUS_MULTIPLE) gets 5% extra (WALLET_TOOL_BONUS_PERCENT).
 const inputClass = 'w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-slate-900 px-3 py-2 outline-none'
 
-export default function ShopWallet({ item, disabled, onPaid }) {
+export default function ShopWallet({ item, disabled, onPaid, request = null }) {
   const [w, setW] = useState(null)
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
@@ -53,7 +53,7 @@ export default function ShopWallet({ item, disabled, onPaid }) {
       const res = await fetch(`${REPORTS_API}/api/shop/wallet-checkout`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...identityHeaders() },
-        body: JSON.stringify({ productId: item.id }),
+        body: JSON.stringify({ productId: item.id, ...(request ? { request } : {}) }),
       })
       const data = await res.json().catch(() => ({}))
       if (!res.ok) throw new Error(data?.error || 'Payment failed')

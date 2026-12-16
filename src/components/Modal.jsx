@@ -11,6 +11,12 @@ const OLD_WHATSAPP_REMINDER = 'After payment, please enter your WhatsApp number 
 const WHATSAPP_REMINDER = 'After payment, please enter your WhatsApp number as requested so we can complete your order. Incase of inquiry, WhatsApp 0701730921.'
 // JK_SHOP_NOTE_WORDING_V1: names the button customers actually see (💬 Other Service Orders).
 // JK_SHOP_NOTE_LINKS_V1: the button name in blue, and the WhatsApp number as a tappable button.
+const FILE_REMINDER = (
+  <>
+    After paying, your file is sent right here in the order chat, ready to download. You can reopen it anytime from{' '}
+    <span className="not-italic font-bold text-blue-600 dark:text-blue-400">💬 Other Service Orders</span> (bottom right).
+  </>
+)
 const CHAT_REMINDER = (
   <>
     After paying, your login details are sent right here in the order chat. You can reopen it anytime from{' '}
@@ -27,6 +33,9 @@ const CHAT_REMINDER = (
     </a>
   </>
 )
+
+// JK_ARTICLE_FINDER_V1: these cards look the article/book up in free legal sources first.
+const FINDER = { 'article-unlocks': 'article', ebooks: 'book' }
 
 async function apiJson(path, options = {}) {
   const res = await fetch(`${API_BASE}${path}`, {
@@ -152,6 +161,11 @@ export default function Modal({ open, item, onClose }) {
   const [manualPay, setManualPay] = useState(null)
   const [transferRef, setTransferRef] = useState('')
   const [shot, setShot] = useState(null)
+  const [reqText, setReqText] = useState('')
+  const [lookup, setLookup] = useState(null)
+  const [searching, setSearching] = useState(false)
+  const lookupRef = useRef(null)
+  useEffect(() => { lookupRef.current = lookup }, [lookup])
 
   useEffect(() => {
     if (!open) return
@@ -173,6 +187,9 @@ export default function Modal({ open, item, onClose }) {
       setManualPay(null)
       setTransferRef('')
       setShot(null)
+      setReqText('')
+      setLookup(null)
+      setSearching(false)
       setStep('payment')
       setPaymentPhone('')
       setWhatsAppNumber('')
@@ -201,6 +218,23 @@ export default function Modal({ open, item, onClose }) {
   if (!open || !item) return null
 
   const itemDescription = cleanDescription(item.description)
+  const finderKind = FINDER[item.id] || null
+  const request = finderKind && lookup ? { text: reqText.trim(), lookupId: lookup.lookupId } : null
+  const readyToPay = !finderKind || Boolean(lookup)
+
+  async function findIt(e) {
+    e?.preventDefault()
+    setError('')
+    setSearching(true)
+    try {
+      const r = await apiJson('/api/shop/find', { method: 'POST', body: JSON.stringify({ productId: item.id, query: reqText }) })
+      setLookup(r)
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setSearching(false)
+    }
+  }
 
   async function startCheckout(e) {
     e.preventDefault()
@@ -213,6 +247,7 @@ export default function Modal({ open, item, onClose }) {
         body: JSON.stringify({
           productId: item.id,
           paymentPhone,
+          ...(request ? { request } : {}),
         }),
       })
 
@@ -233,7 +268,7 @@ export default function Modal({ open, item, onClose }) {
     setError('')
     setLoading(true)
     try {
-      const response = await apiJson('/api/shop/checkout-intl', { method: 'POST', body: JSON.stringify({ productId: item.id, method }) })
+      const response = await apiJson('/api/shop/checkout-intl', { method: 'POST', body: JSON.stringify({ productId: item.id, method, ...(request ? { request } : {}) }) })
       setOrderId(response.orderId)
       setChatToken(response.chatToken)
       setManualPay(response.manualPay)
@@ -305,7 +340,8 @@ export default function Modal({ open, item, onClose }) {
           clearInterval(pollRef.current)
           pollRef.current = null
           rememberPaid()
-          setStep('delivery')
+          // JK_ARTICLE_FINDER_V1: a file found before payment goes straight to the chat.
+          setStep(lookupRef.current?.found ? 'success' : 'delivery')
           setStatusMessage('')
           return
         }
@@ -384,14 +420,51 @@ export default function Modal({ open, item, onClose }) {
         </p>
 
         <p className="mt-3 font-semibold italic text-red-600 dark:text-red-400">
-          {CHAT_REMINDER}
+          {FINDER[item.id] ? FILE_REMINDER : CHAT_REMINDER}
         </p>
 
         <p className="mt-1 font-semibold">{`Ksh. ${item.price}`}</p>
 
+        {step === 'payment' && finderKind && (
+          <form onSubmit={findIt} className="mt-5 space-y-3 rounded-xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50/60 dark:bg-indigo-950/30 p-4">
+            <label className="block text-sm font-semibold" htmlFor="jk-finder-text">
+              {finderKind === 'book' ? 'Which book do you need?' : 'Which article do you need?'}
+            </label>
+            <textarea
+              id="jk-finder-text"
+              rows={3}
+              value={reqText}
+              onChange={e => { setReqText(e.target.value); setLookup(null) }}
+              maxLength={1000}
+              placeholder={finderKind === 'book'
+                ? 'Book title and author, e.g. Principles of Marketing, Philip Kotler'
+                : 'Paste the full reference, the title or the DOI'}
+              className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-slate-900 px-4 py-3 outline-none"
+            />
+            <button type="submit" className="btn btn-primary w-full" disabled={searching || reqText.trim().length < 6}>
+              {searching ? 'Searching… (up to a minute)' : '🔎 Check availability'}
+            </button>
+            {lookup && lookup.found && (
+              <div className="rounded-xl bg-green-50 dark:bg-green-900/30 p-3 text-sm text-green-800 dark:text-green-200">
+                <p className="font-semibold">✅ Available to download</p>
+                <p className="mt-1"><strong>{lookup.title}</strong>{lookup.authors?.length ? ` · ${lookup.authors.join(', ')}` : ''}{lookup.year ? ` (${lookup.year})` : ''}</p>
+                <p className="mt-1">Pay Ksh {item.price} below and the {lookup.format || 'PDF'} file appears in your order chat right after payment, ready to download.</p>
+              </div>
+            )}
+            {lookup && !lookup.found && (
+              <div className="rounded-xl bg-amber-50 dark:bg-amber-900/30 p-3 text-sm text-amber-900 dark:text-amber-200">
+                <p className="font-semibold">🔎 Not available for instant download</p>
+                {lookup.title && <p className="mt-1">Closest match: <strong>{lookup.title}</strong>{lookup.year ? ` (${lookup.year})` : ''}</p>}
+                <p className="mt-1">You can still order it: pay Ksh {item.price} below and JK will get it and send the file in your order chat.</p>
+              </div>
+            )}
+            {!lookup && <p className="text-xs text-gray-500 dark:text-gray-400">Check first, then pay. The price is the same either way.</p>}
+          </form>
+        )}
+
         {/* JK_WALLET_TOOLS_V1: signed-in customers can pay from their balance or top up here. */}
-        {step === 'payment' && (
-          <ShopWallet item={item} disabled={loading} onPaid={response => {
+        {step === 'payment' && readyToPay && (
+          <ShopWallet item={item} request={request} disabled={loading} onPaid={response => {
             setOrderId(response.orderId)
             setChatToken(response.chatToken)
             setStep('waiting')
@@ -399,7 +472,8 @@ export default function Modal({ open, item, onClose }) {
             startPolling(response.orderId, response.chatToken)
           }} />
         )}
-        {step === 'payment' && (
+        {step === 'payment' && !readyToPay && error && <div className="mt-3 text-sm text-red-600 dark:text-red-400">{error}</div>}
+        {step === 'payment' && readyToPay && (
           <form onSubmit={startCheckout} className="mt-5 space-y-4">
             <div>
               <label className="block text-sm font-medium mb-1">M-Pesa Number</label>
@@ -582,7 +656,7 @@ export default function Modal({ open, item, onClose }) {
         {step === 'delivery' && (
           <form onSubmit={submitDeliveryDetails} className="mt-5 space-y-4">
             <div className="rounded-2xl bg-green-50 dark:bg-green-900/20 p-4 text-sm text-green-700 dark:text-green-300">
-              Payment confirmed. Your logins will be sent in the order chat on this page. You can also leave your WhatsApp number if you'd like us to reach you there.
+              Payment confirmed. Your {FINDER[item.id] ? 'file' : 'logins'} will be sent in the order chat on this page. You can also leave your WhatsApp number if you'd like us to reach you there.
             </div>
 
             <div>
@@ -626,7 +700,11 @@ export default function Modal({ open, item, onClose }) {
               <p className="font-semibold">Order received successfully.</p>
               <p className="mt-1">Order ID: {orderId}</p>
               <p className="mt-1">
-                {chatToken
+                {chatToken && lookup?.found
+                  ? `Your ${lookup.format || 'PDF'} file is sent to the chat below. Tap it to download (it stays available for 48 hours). You can reopen this anytime from 💬 Other Service Orders.`
+                  : chatToken && finderKind
+                  ? 'JK Support will send your file in the chat below. You can close this window — reopen it anytime from 💬 Other Service Orders.'
+                  : chatToken
                   ? 'JK Support will send your logins in the chat below. You can close this window — reopen it anytime from 💬 Other Service Orders.'
                   : 'Tap below to continue on WhatsApp and receive your logins.'}
               </p>
