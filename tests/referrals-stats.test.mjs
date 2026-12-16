@@ -16,4 +16,5 @@ assert(app.includes('Earn 15% for every friend you refer.'), 'welcome box mentio
 assert(read('src/components/StatsSection.jsx').includes('/api/web/stats'))
 for (const f of ['src/components/TurnitinCard.jsx', 'src/components/GptzeroCard.jsx'])
   assert(!read(f).includes('col-span'), f + ' sits in its own row, not stretched across the tools grid')
-console.log('PASS: referral link capture and panels, welcome referral box, orders delivered stats, detection cards side by side')
+assert(app.includes('lg:fixed lg:inset-x-0 lg:bottom-0') && app.includes("'--jk-bottom'"), 'stats and footer pinned on computers only, page keeps room for them')
+console.log('PASS: stats and footer pinned at the bottom on computers; referral link capture and panels, welcome referral box, orders delivered stats, detection cards side by side')
