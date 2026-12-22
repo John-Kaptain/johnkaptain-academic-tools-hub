@@ -413,7 +413,10 @@ export default function Modal({ open, item, onClose }) {
       <div className="absolute inset-0 bg-black/50" onClick={onClose} />
 
       <div className="relative card max-w-lg w-full max-h-[92vh] overflow-y-auto">
-        <h3 className="text-xl font-bold">{item.name}</h3>
+        <div className="flex items-start justify-between gap-3">
+          <h3 className="text-xl font-bold">{item.name}</h3>
+          <button type="button" className="btn btn-outline !px-3 !py-1 shrink-0" onClick={onClose} aria-label="Close">✕</button>
+        </div>
 
         <p className="mt-2 text-gray-600 dark:text-gray-300">
           {linkifyText(itemDescription)}
