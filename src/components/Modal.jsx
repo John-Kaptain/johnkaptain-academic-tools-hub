@@ -163,9 +163,12 @@ export default function Modal({ open, item, onClose }) {
   const [shot, setShot] = useState(null)
   const [reqText, setReqText] = useState('')
   const [lookup, setLookup] = useState(null)
+  // JK_FINDER_ALTERNATIVES_V1: null = the exact item (or a support request); else the chosen alternative's lookupId.
+  const [choice, setChoice] = useState(null)
   const [searching, setSearching] = useState(false)
+  const selected = (choice && (lookup?.alternatives || []).find(a => a.lookupId === choice)) || lookup
   const lookupRef = useRef(null)
-  useEffect(() => { lookupRef.current = lookup }, [lookup])
+  useEffect(() => { lookupRef.current = selected }, [selected])
 
   useEffect(() => {
     if (!open) return
@@ -219,7 +222,7 @@ export default function Modal({ open, item, onClose }) {
 
   const itemDescription = cleanDescription(item.description)
   const finderKind = FINDER[item.id] || null
-  const request = finderKind && lookup ? { text: reqText.trim(), lookupId: lookup.lookupId } : null
+  const request = finderKind && selected ? { text: reqText.trim(), lookupId: selected.lookupId } : null
   const readyToPay = !finderKind || Boolean(lookup)
 
   async function findIt(e) {
@@ -228,6 +231,7 @@ export default function Modal({ open, item, onClose }) {
     setSearching(true)
     try {
       const r = await apiJson('/api/shop/find', { method: 'POST', body: JSON.stringify({ productId: item.id, query: reqText }) })
+      setChoice(null)
       setLookup(r)
     } catch (err) {
       setError(err.message)
@@ -437,7 +441,7 @@ export default function Modal({ open, item, onClose }) {
               id="jk-finder-text"
               rows={3}
               value={reqText}
-              onChange={e => { setReqText(e.target.value); setLookup(null) }}
+              onChange={e => { setReqText(e.target.value); setLookup(null); setChoice(null) }}
               maxLength={1000}
               placeholder={finderKind === 'book'
                 ? 'Book title and author, e.g. Principles of Marketing, Philip Kotler'
@@ -455,10 +459,32 @@ export default function Modal({ open, item, onClose }) {
               </div>
             )}
             {lookup && !lookup.found && (
-              <div className="rounded-xl bg-amber-50 dark:bg-amber-900/30 p-3 text-sm text-amber-900 dark:text-amber-200">
-                <p className="font-semibold">🔎 Not available for instant download</p>
-                {lookup.title && <p className="mt-1">Closest match: <strong>{lookup.title}</strong>{lookup.year ? ` (${lookup.year})` : ''}</p>}
-                <p className="mt-1">You can still order it: pay Ksh {item.price} below and JK will get it and send the file in your order chat.</p>
+              <div className="rounded-xl bg-amber-50 dark:bg-amber-900/30 p-3 text-sm text-amber-900 dark:text-amber-200 space-y-2">
+                <p className="font-semibold">🔎 Not in the free libraries right now</p>
+                {lookup.title && <p>Closest match: <strong>{lookup.title}</strong>{lookup.year ? ` (${lookup.year})` : ''}</p>}
+                <label className={`block rounded-lg border p-2 cursor-pointer ${!choice ? 'border-amber-500 bg-white/70 dark:bg-slate-900/60' : 'border-amber-200 dark:border-amber-800'}`}>
+                  <input type="radio" name="jk-finder-choice" className="mr-2" checked={!choice} onChange={() => setChoice(null)} />
+                  <strong>Request the exact {finderKind === 'book' ? 'book' : 'article'}</strong>
+                  <span className="block mt-1">Available on support request: pay Ksh {item.price} below and your request goes straight to JK Support, who send the file to your order chat. If it can&apos;t be found, you get a full refund.</span>
+                </label>
+                {lookup.alternatives?.length > 0 && (
+                  <>
+                    <p className="font-semibold pt-1">Or download one of these right away</p>
+                    <p className="text-xs">Not the exact one you typed, but each is checked and ready, and sent to your order chat as soon as you pay.</p>
+                    {lookup.alternatives.map(a => (
+                      <label key={a.lookupId} className={`block rounded-lg border p-2 cursor-pointer ${choice === a.lookupId ? 'border-green-600 bg-white/70 dark:bg-slate-900/60' : 'border-amber-200 dark:border-amber-800'}`}>
+                        <input type="radio" name="jk-finder-choice" className="mr-2" checked={choice === a.lookupId} onChange={() => setChoice(a.lookupId)} />
+                        <strong>{a.title}</strong>{a.authors?.length ? ` · ${a.authors.join(', ')}` : ''}{a.year ? ` (${a.year})` : ''}
+                        <span className="block mt-1 text-xs">
+                          ✅ {a.format || 'PDF'} ready
+                          {a.sameAuthor ? ' · same author' : ''}
+                          {a.textbook ? ' · free textbook on this subject' : ''}
+                          {a.source && !(a.authors || []).includes(a.source) ? ` · ${a.source}` : ''}
+                        </span>
+                      </label>
+                    ))}
+                  </>
+                )}
               </div>
             )}
             {!lookup && <p className="text-xs text-gray-500 dark:text-gray-400">Check first, then pay. The price is the same either way.</p>}
@@ -703,8 +729,8 @@ export default function Modal({ open, item, onClose }) {
               <p className="font-semibold">Order received successfully.</p>
               <p className="mt-1">Order ID: {orderId}</p>
               <p className="mt-1">
-                {chatToken && lookup?.found
-                  ? `Your ${lookup.format || 'PDF'} file is sent to the chat below. Tap it to download (it stays available for 48 hours). You can reopen this anytime from 💬 Other Service Orders.`
+                {chatToken && selected?.found
+                  ? `Your ${selected.format || 'PDF'} file is sent to the chat below. Tap it to download (it stays available for 48 hours). You can reopen this anytime from 💬 Other Service Orders.`
                   : chatToken && finderKind
                   ? 'JK Support will send your file in the chat below. You can close this window — reopen it anytime from 💬 Other Service Orders.'
                   : chatToken

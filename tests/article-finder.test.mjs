@@ -10,4 +10,10 @@ assert((modal.match(/\.\.\.\(request \? \{ request \} : \{\}\)/g) || []).length 
 assert(read('src/components/ShopWallet.jsx').includes('...(request ? { request } : {})'), 'balance payments carry the request')
 assert(modal.includes("setStep(lookupRef.current?.found ? 'success' : 'delivery')"), 'found files go straight to the chat')
 assert(!/lookup\.url|downloadUrl/.test(modal), 'no download link before payment')
-console.log('PASS: article/ebook finder on the cards: check first, same price, file in the order chat after paying')
+// JK_FINDER_ALTERNATIVES_V1: a chosen alternative is what gets ordered and delivered.
+assert(modal.includes('const request = finderKind && selected ? { text: reqText.trim(), lookupId: selected.lookupId } : null'), 'the chosen file is ordered')
+assert(modal.includes('useEffect(() => { lookupRef.current = selected }, [selected])'), 'a chosen alternative goes straight to the chat')
+assert(modal.includes('Available on support request') && modal.includes('you get a full refund'), 'support request wording with refund')
+assert(modal.includes('Or download one of these right away') && modal.includes('setChoice(a.lookupId)'))
+assert(!/we.ll source|JK will get it/i.test(modal), 'no promise to source it')
+console.log('PASS: article/ebook finder on the cards: check first, same price, file in the order chat after paying; downloadable alternatives; support request with refund')
