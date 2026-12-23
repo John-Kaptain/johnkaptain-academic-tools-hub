@@ -22,7 +22,7 @@ const STAGE = {
   CANCELLED: 'Cancelled',
 }
 const when = ms => (ms ? new Date(ms).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : '')
-const KIND = { topup: '💳 Top-up', charge: '📄 Reports', refund: '↩ Refund', adjust: '✍ Adjustment' }
+const KIND = { topup: '💳 Top-up', charge: '📄 Reports', refund: '↩ Refund', adjust: '✍ Adjustment', welcome: '🎁 Welcome slots' }
 const input = 'w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-slate-900 px-3 py-2'
 
 function SignIn({ onSignedIn }) {
