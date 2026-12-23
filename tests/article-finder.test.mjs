@@ -16,4 +16,5 @@ assert(modal.includes('useEffect(() => { lookupRef.current = selected }, [select
 assert(modal.includes('Available on support request') && modal.includes('you get a full refund'), 'support request wording with refund')
 assert(modal.includes('Or download one of these right away') && modal.includes('setChoice(a.lookupId)'))
 assert(!/we.ll source|JK will get it/i.test(modal), 'no promise to source it')
+assert(!/a\.source/.test(modal), 'where a file comes from is never shown')
 console.log('PASS: article/ebook finder on the cards: check first, same price, file in the order chat after paying; downloadable alternatives; support request with refund')

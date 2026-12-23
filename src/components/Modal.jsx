@@ -479,7 +479,6 @@ export default function Modal({ open, item, onClose }) {
                           ✅ {a.format || 'PDF'} ready
                           {a.sameAuthor ? ' · same author' : ''}
                           {a.textbook ? ' · free textbook on this subject' : ''}
-                          {a.source && !(a.authors || []).includes(a.source) ? ` · ${a.source}` : ''}
                         </span>
                       </label>
                     ))}
